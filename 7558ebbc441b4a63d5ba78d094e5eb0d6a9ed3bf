@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "commit": "19bd90426d78e4f7556412010bfa84a7b86e44e6",
+  "tree": "7558ebbc441b4a63d5ba78d094e5eb0d6a9ed3bf",
+  "base": "3cc4fb600b67cfd32279da85a5be53f103380dfc",
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "cost_usd": 0.7091394,
+  "summary": "The change adds a CI workflow that reruns vet, the contract check and short tests, and verifies the agent review and contract approval for each PR head. It also keys contract approvals on the contract/ tree contents and measures reviews from the merge base. The gate logic is sound and tested; the remaining issues are gaps in narrower workflows.",
+  "findings": [
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/review.go",
+      "line": 435,
+      "message": "An approval now covers the whole contract/ tree, but `god review approve -base X` shows only the X..sha diff. A human approving against a recent base therefore also approves earlier contract changes they never saw, and CI accepts that approval against main. Consider always showing the diff from the merge base with main, or warning when -base differs from the default."
+    },
+    {
+      "severity": "advice",
+      "file": ".github/workflows/check.yml",
+      "line": 25,
+      "message": "Reviews and approvals are fetched only from origin, but pre-push pushes notes to the remote the contributor pushed to. For a pull request from a fork, the notes live on the fork, so `god review verify` always fails with \"not reviewed\". Either document that pull requests must come from branches in this repository, or fetch notes from the head repository."
+    }
+  ],
+  "reviewed": true
+}
