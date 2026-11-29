@@ -12,8 +12,8 @@ import (
 const Path = "github.com/cockroachdb/errors"
 
 var Analyzer = &analysis.Analyzer{
-	Name: "errs",
 	Doc:  "require " + Path + " instead of errors, github.com/pkg/errors, golang.org/x/xerrors and fmt.Errorf",
+	Name: "errs",
 	Run:  run,
 }
 
@@ -32,11 +32,11 @@ func run(pass *analysis.Pass) (any, error) {
 			if err != nil || !rejected[path] {
 				continue
 			}
-			diagnostic := analysis.Diagnostic{Pos: spec.Path.Pos(), End: spec.Path.End(), Message: "use " + Path + " instead of " + path}
+			diagnostic := analysis.Diagnostic{End: spec.Path.End(), Message: "use " + Path + " instead of " + path, Pos: spec.Path.Pos()}
 			if replaceable[path] && !hasPath {
 				diagnostic.SuggestedFixes = []analysis.SuggestedFix{{
 					Message:   "import " + Path,
-					TextEdits: []analysis.TextEdit{{Pos: spec.Path.Pos(), End: spec.Path.End(), NewText: []byte(strconv.Quote(Path))}},
+					TextEdits: []analysis.TextEdit{{End: spec.Path.End(), NewText: []byte(strconv.Quote(Path)), Pos: spec.Path.Pos()}},
 				}}
 			}
 			pass.Report(diagnostic)

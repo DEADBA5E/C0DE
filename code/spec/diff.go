@@ -10,9 +10,9 @@ const diffContext = 3
 
 type diffOp struct {
 	kind byte
-	text string
-	old  int
 	new  int
+	old  int
+	text string
 }
 
 func Diff(oldName, newName string, old, new []byte, section func(lines []string, i int) string) []byte {
@@ -106,13 +106,13 @@ func diffOps(a, b []string) []diffOp {
 	for i < len(a) || j < len(b) {
 		switch {
 		case i < len(a) && j < len(b) && a[i] == b[j]:
-			ops = append(ops, diffOp{' ', a[i], i, j})
+			ops = append(ops, diffOp{kind: ' ', new: j, old: i, text: a[i]})
 			i, j = i+1, j+1
 		case j < len(b) && (i == len(a) || lcs[i][j+1] > lcs[i+1][j]):
-			ops = append(ops, diffOp{'+', b[j], i, j})
+			ops = append(ops, diffOp{kind: '+', new: j, old: i, text: b[j]})
 			j++
 		default:
-			ops = append(ops, diffOp{'-', a[i], i, j})
+			ops = append(ops, diffOp{kind: '-', new: j, old: i, text: a[i]})
 			i++
 		}
 	}

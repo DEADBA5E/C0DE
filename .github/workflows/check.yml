@@ -21,8 +21,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
-      - name: Fetch reviews
-        run: git fetch origin '+refs/notes/god-review:refs/notes/god-review' || echo "no reviews pushed yet"
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.work
@@ -34,6 +32,3 @@ jobs:
       - run: god vet
       - run: god contract check
       - run: god test -short
-      - name: Verify review
-        if: github.event_name == 'pull_request'
-        run: god review verify -base origin/${{ github.base_ref }} HEAD

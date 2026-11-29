@@ -29,15 +29,15 @@ type PackageSpec struct {
 }
 
 type TestSpec struct {
+	Groups []GroupSpec
 	Name   string
 	Slow   bool
-	Groups []GroupSpec
 }
 
 type GroupSpec struct {
+	Cases []string
 	Name  string
 	Slow  bool
-	Cases []string
 }
 
 const SlowMarker = " [slow]"
@@ -125,8 +125,8 @@ func GenerateContract(dir string) ([]byte, error) {
 		env = append(env, setting)
 	}
 	loaded, err := packages.Load(&packages.Config{
-		Dir: dir, Env: env, Tests: true,
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
+		Dir: dir, Env: env, Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
+		Tests: true,
 	}, patterns...)
 	if err != nil {
 		return nil, err
@@ -147,7 +147,7 @@ func GenerateContract(dir string) ([]byte, error) {
 		if strings.HasSuffix(pkg.PkgPath, ".test") {
 			continue
 		}
-		pass := &analysis.Pass{Fset: pkg.Fset, Files: pkg.Syntax, Pkg: pkg.Types, TypesInfo: pkg.TypesInfo}
+		pass := &analysis.Pass{Files: pkg.Syntax, Fset: pkg.Fset, Pkg: pkg.Types, TypesInfo: pkg.TypesInfo}
 		tests, err := contractTests(pass)
 		if err != nil {
 			return nil, err

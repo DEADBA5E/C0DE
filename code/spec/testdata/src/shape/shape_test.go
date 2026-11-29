@@ -135,3 +135,24 @@ func TestShortForms(t *testing.T) {
 }
 
 func shortHelper() bool { return testing.Short() } // want "testing.Short is only allowed"
+
+func TestConditionalGroup(t *testing.T) {
+	if len(t.Name()) > 0 {
+		t.Run("group", func(t *testing.T) { // want "groups must run unconditionally"
+			for _, name := range []string{"case"} {
+				t.Run(name, func(t *testing.T) {})
+			}
+		})
+	}
+}
+
+func TestConditionalCase(t *testing.T) {
+	t.Run("group", func(t *testing.T) {
+		for _, name := range []string{"case"} {
+			switch name {
+			case "case":
+				t.Run(name, func(t *testing.T) {}) // want "cases must run unconditionally"
+			}
+		}
+	})
+}

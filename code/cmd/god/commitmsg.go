@@ -1,10 +1,13 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -13,10 +16,7 @@ import (
 )
 
 const (
-	maxTitle      = 72
-	maxBodyLine   = 72
-	contractTrail = "Contract:"
-	commitFormat  = `want:
+	commitFormat = `want:
 
   area[, area]: summary in lowercase, imperative, no period
 
@@ -28,6 +28,9 @@ the code and why, not how the code changed; the diff already shows that.
   Contract: why contract/ changed (required when it changes)
 
 areas are changed package paths relative to code/ (such as spec or cmd/god), top-level directories (such as doc or contract), or all`
+	contractTrail = "Contract:"
+	maxBodyLine   = 72
+	maxTitle      = 72
 )
 
 func area(file string) string {
@@ -76,7 +79,7 @@ func cleanMessage(message string) []string {
 	return lines
 }
 
-func checkMessage(message string, files []string, amended ...string) error {
+func checkMessage(message string, files []string) error {
 	lines := cleanMessage(message)
 	if len(lines) == 0 {
 		return errors.New("empty commit message")
@@ -92,7 +95,7 @@ func checkMessage(message string, files []string, amended ...string) error {
 		problems = append(problems, fmt.Sprintf("title is %d characters; at most %d", n, maxTitle))
 	}
 	prefix, summary, ok := strings.Cut(title, ": ")
-	allowed := append(areas(append(slices.Clone(files), amended...)), "all")
+	allowed := append(areas(files), "all")
 	if !ok || prefix == "" {
 		problems = append(problems, "title must start with \"area: \"")
 	} else {
@@ -156,7 +159,35 @@ func stagedFiles() ([]string, error) {
 	return changedFiles("HEAD~1")
 }
 
+func amendMarker() (string, error) {
+	return git("rev-parse", "--git-path", "GOD_AMEND")
+}
+
+func parentArgs() string {
+	out, err := exec.Command("ps", "-o", "args=", "-p", strconv.Itoa(os.Getppid())).Output()
+	if err != nil {
+		return ""
+	}
+	return string(out)
+}
+
+func markAmend(source, sha, args string) bool {
+	if args == "" {
+		return source == "commit" && sha == "HEAD"
+	}
+	return slices.ContainsFunc(strings.Fields(args), func(arg string) bool {
+		return len(arg) >= len("--am") && strings.HasPrefix("--amend", arg)
+	})
+}
+
 func amend(message string) (bool, error) {
+	marker, err := amendMarker()
+	if err != nil {
+		return false, err
+	}
+	if _, err := os.Stat(marker); err == nil {
+		return true, os.Remove(marker)
+	}
 	staged, err := changedFiles("HEAD")
 	if err != nil || len(staged) == 0 {
 		return err == nil, err
@@ -186,10 +217,20 @@ func commitMsg(file string) error {
 	if err != nil {
 		return err
 	}
-	return checkMessage(string(data), files, amended...)
+	return checkMessage(string(data), append(files, amended...))
 }
 
-func prepareCommitMsg(file, source string) error {
+func prepareCommitMsg(file, source, sha string) error {
+	marker, err := amendMarker()
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(marker); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if markAmend(source, sha, parentArgs()) {
+		return os.WriteFile(marker, nil, 0o644)
+	}
 	if source != "" {
 		return nil
 	}
@@ -202,4 +243,47 @@ func prepareCommitMsg(file, source string) error {
 		return err
 	}
 	return os.WriteFile(file, []byte(strings.Join(areas(files), ", ")+": \n"+string(data)), 0o644)
+}
+
+func commitsCmd(args []string) error {
+	flags := flag.NewFlagSet("commits", flag.ContinueOnError)
+	baseFlag := flags.String("base", "", "base revision (default: merge base with origin/HEAD, origin/main or main)")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	sha, err := resolve(revArg(flags.Args()))
+	if err != nil {
+		return errors.Newf("unknown revision %q", revArg(flags.Args()))
+	}
+	base, err := reviewBase(sha, *baseFlag)
+	if err != nil {
+		return err
+	}
+	revs := base + ".." + sha
+	if base == emptyTree {
+		revs = sha
+	}
+	out, err := git("rev-list", "--no-merges", "--reverse", revs)
+	if err != nil || out == "" {
+		return err
+	}
+	var failed []string
+	for _, commit := range strings.Split(out, "\n") {
+		message, err := git("log", "-1", "--format=%B", commit)
+		if err != nil {
+			return err
+		}
+		files, err := git("diff-tree", "--root", "--no-commit-id", "--name-only", "--no-renames", "-r", commit)
+		if err != nil {
+			return err
+		}
+		if err := checkMessage(message, strings.Fields(files)); err != nil {
+			title, _, _ := strings.Cut(message, "\n")
+			failed = append(failed, fmt.Sprintf("%.12s %s\n%v", commit, title, err))
+		}
+	}
+	if len(failed) != 0 {
+		return errors.Newf("%d of the commits in %s fail the commit message check:\n\n%s", len(failed), revs, strings.Join(failed, "\n\n"))
+	}
+	return nil
 }

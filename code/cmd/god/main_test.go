@@ -8,18 +8,22 @@ import (
 func TestGoArgs(t *testing.T) {
 	t.Run("forwarding", func(t *testing.T) {
 		tests := []struct {
-			name     string
+			args     []string
 			command  string
 			defaults []string
-			args     []string
+			name     string
 			want     []string
 		}{
-			{name: "defaults", command: "test", want: []string{"test", "./code/..."}},
-			{name: "verbose", command: "test", args: []string{"-v"}, want: []string{"test", "-v", "./code/..."}},
-			{name: "flag values", command: "test", args: []string{"-v", "-run", "TestSpec/shape", "-count=1"}, want: []string{"test", "-v", "-run", "TestSpec/shape", "-count=1", "./code/..."}},
-			{name: "explicit packages", command: "test", args: []string{"-v", "./code/spec"}, want: []string{"test", "-v", "./code/spec"}},
-			{name: "module path package", command: "vet", args: []string{"dead/code/spec"}, want: []string{"vet", "dead/code/spec"}},
-			{name: "tool defaults first", command: "vet", defaults: []string{"-vettool=/bin/deadcode"}, args: []string{"-v"}, want: []string{"vet", "-vettool=/bin/deadcode", "-v", "./code/..."}},
+			{command: "test", name: "defaults", want: []string{"test", "./code/..."}},
+			{args: []string{"-v"}, command: "test", name: "verbose", want: []string{"test", "-v", "./code/..."}},
+			{args: []string{"-v", "-run", "TestSpec/shape", "-count=1"}, command: "test", name: "flag values", want: []string{"test", "-v", "-run", "TestSpec/shape", "-count=1", "./code/..."}},
+			{args: []string{"-v", "./code/spec"}, command: "test", name: "explicit packages", want: []string{"test", "-v", "./code/spec"}},
+			{args: []string{"-sorted.effects", "./code/spec"}, command: "fix", name: "analyzer bool flag", want: []string{"fix", "-sorted.effects", "./code/spec"}},
+			{args: []string{"-coverprofile", "./c.out"}, command: "test", name: "flag value path", want: []string{"test", "-coverprofile", "./c.out", "./code/..."}},
+			{args: []string{"-o", "./x", "-v", "./code/spec"}, command: "test", name: "flag value path then package", want: []string{"test", "-o", "./x", "-v", "./code/spec"}},
+			{args: []string{"-coverprofile=./c.out"}, command: "test", name: "equals flag value", want: []string{"test", "-coverprofile=./c.out", "./code/..."}},
+			{args: []string{"dead/code/spec"}, command: "vet", name: "module path package", want: []string{"vet", "dead/code/spec"}},
+			{args: []string{"-v"}, command: "vet", defaults: []string{"-vettool=/bin/deadcode"}, name: "tool defaults first", want: []string{"vet", "-vettool=/bin/deadcode", "-v", "./code/..."}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -35,15 +39,15 @@ func TestGoArgs(t *testing.T) {
 func TestContractCmd(t *testing.T) {
 	t.Run("arguments", func(t *testing.T) {
 		tests := []struct {
-			name      string
 			args      []string
+			name      string
 			want      [][]string
 			wantError bool
 		}{
-			{name: "generate", args: []string{"generate"}, want: [][]string{{"go", "build", "-o", toolPath("contract"), "./code/cmd/contract"}, {toolPath("contract")}}},
-			{name: "check with flags", args: []string{"check", "-v"}, want: [][]string{{"go", "build", "-o", toolPath("contract"), "-v", "./code/cmd/contract"}, {toolPath("contract"), "-diff"}}},
+			{args: []string{"generate"}, name: "generate", want: [][]string{{"go", "build", "-o", toolPath("contract"), "./code/cmd/contract"}, {toolPath("contract")}}},
+			{args: []string{"check", "-v"}, name: "check with flags", want: [][]string{{"go", "build", "-o", toolPath("contract"), "-v", "./code/cmd/contract"}, {toolPath("contract"), "-diff"}}},
 			{name: "missing", wantError: true},
-			{name: "unknown", args: []string{"bogus"}, wantError: true},
+			{args: []string{"bogus"}, name: "unknown", wantError: true},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

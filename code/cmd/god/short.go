@@ -15,16 +15,16 @@ import (
 )
 
 const (
-	testBudget    = 100 * time.Millisecond
 	packageBudget = 2 * time.Second
+	testBudget    = 100 * time.Millisecond
 )
 
 type testEvent struct {
 	Action  string
+	Elapsed float64
+	Output  string
 	Package string
 	Test    string
-	Output  string
-	Elapsed float64
 }
 
 func hasFlag(args []string, name string) bool {
@@ -86,6 +86,9 @@ func report(r io.Reader, w io.Writer, verbose bool) ([]string, error) {
 			case verbose:
 				io.WriteString(w, e.Output)
 			case e.Test == "":
+				if strings.HasPrefix(e.Output, "FAIL") {
+					flush(w, buffered, e.Package+" ")
+				}
 				if e.Output != "PASS\n" {
 					io.WriteString(w, e.Output)
 				}
@@ -106,8 +109,23 @@ func report(r io.Reader, w io.Writer, verbose bool) ([]string, error) {
 			delete(buffered, key)
 		}
 	}
+	flush(w, buffered, "")
 	slices.Sort(slow)
 	return slow, scanner.Err()
+}
+
+func flush(w io.Writer, buffered map[string][]string, prefix string) {
+	var keys []string
+	for key := range buffered {
+		if strings.HasPrefix(key, prefix) {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	for _, key := range keys {
+		io.WriteString(w, strings.Join(buffered[key], ""))
+		delete(buffered, key)
+	}
 }
 
 func over(e testEvent) bool {

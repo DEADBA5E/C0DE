@@ -10,6 +10,8 @@ import (
 
 const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
+var baseCandidates = []string{"origin/HEAD", "origin/main", "main"}
+
 func git(args ...string) (string, error) {
 	return gitInput("", args...)
 }
@@ -34,7 +36,7 @@ func resolve(rev string) (string, error) {
 }
 
 func defaultBase(sha string) (string, error) {
-	for _, candidate := range []string{"origin/HEAD", "origin/main", "main"} {
+	for _, candidate := range baseCandidates {
 		ref, err := resolve(candidate)
 		if err != nil {
 			continue

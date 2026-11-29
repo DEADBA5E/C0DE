@@ -12,8 +12,8 @@ import (
 )
 
 var Analyzer = &analysis.Analyzer{
-	Name: "spec",
 	Doc:  "require Test/group/case hierarchies with table-driven cases",
+	Name: "spec",
 	Run:  run,
 }
 
@@ -105,9 +105,9 @@ func testingT(t types.Type) bool {
 // ! Nested function bodies are their own level and are not searched here.
 type subtest struct {
 	call        *ast.CallExpr
-	loops       []*ast.RangeStmt
-	inLoop      bool
 	conditional bool
+	inLoop      bool
+	loops       []*ast.RangeStmt
 }
 
 func subtests(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object) []subtest {
@@ -148,7 +148,7 @@ func subtests(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object) [
 				if !ok || pass.TypesInfo.ObjectOf(id) != receiver {
 					return true
 				}
-				result = append(result, subtest{n, loops, inLoop, conditional})
+				result = append(result, subtest{call: n, conditional: conditional, inLoop: inLoop, loops: loops})
 				return false
 			}
 			return true
@@ -178,7 +178,13 @@ func check(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object, dept
 			value := pass.TypesInfo.Types[call.Args[0]].Value
 			if child.inLoop || value == nil || value.Kind() != constant.String || constant.StringVal(value) == "" {
 				pass.Reportf(call.Pos(), "spec: groups must be explicit subtests with non-empty constant names outside loops")
+			} else if child.conditional {
+				pass.Reportf(call.Pos(), "spec: groups must run unconditionally; use if testing.Short() { t.Skip(reason) } inside the group to skip it")
 			}
+		}
+		if depth == 1 && child.conditional {
+			pass.Reportf(call.Pos(), "spec: cases must run unconditionally in their table loop; put the condition inside the case")
+			continue
 		}
 		callback, ok := call.Args[1].(*ast.FuncLit)
 		if !ok {

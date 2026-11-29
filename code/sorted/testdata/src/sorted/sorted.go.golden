@@ -1,0 +1,76 @@
+package sorted
+
+import "fmt"
+
+type Good struct {
+	fmt.Stringer
+	alpha string
+	beta  int
+}
+
+type Fields struct {
+	alpha int
+	zeta  string // want `struct fields must be sorted`
+}
+
+type Embedded struct {
+	fmt.Stringer
+	name string // want `struct fields must be sorted`
+}
+
+type Names struct {
+	a, b int // want `struct fields must be sorted`
+}
+
+type Positional struct {
+	z string // want `key its positional literals to enable the fix`
+	a string
+}
+
+var positional = Positional{"z", "a"}
+
+type Methods interface {
+	Alpha()
+	Zeta() // want `interface methods must be sorted`
+}
+
+type Constraint interface {
+	~int | ~string
+}
+
+var literal = Good{alpha: "a", beta: 1} // want `keyed literal elements must be sorted by key`
+
+var counts = map[int]string{2: "two", 10: "ten"} // want `keyed literal elements must be sorted by key`
+
+var effects = map[string]string{"b": fmt.Sprint(1), "a": "a"} // want `keyed literal elements must be sorted by key`
+
+const (
+	alpha = "a"
+	zulu  = "z" // want `const block must be sorted by name`
+)
+
+var flags = map[bool]string{true: "yes", false: "no"}
+
+var mixed = map[any]string{"b": "s", 1: "i"}
+
+type Tagged struct {
+	Zeta  string `json:"zeta"` // want `it has field tags`
+	Alpha string `json:"alpha"`
+}
+
+const (
+	second = iota
+	first
+)
+
+var (
+	alpha2 = 1
+	beta  = 2 // want `var block must be sorted by name`
+)
+
+func local() {
+	_ = struct {
+		x int
+		y int // want `struct fields must be sorted`
+	}{}
+}
