@@ -10,7 +10,7 @@ import (
 	"dead/code/spec"
 )
 
-const manifestSource = `package sample
+const contractSource = `package sample
 import "testing"
 func TestExample(t *testing.T) {
  t.Run("group", func(t *testing.T) {
@@ -40,7 +40,7 @@ func writeFixture(t *testing.T, dir, source string) {
 	}
 }
 
-func TestManifest(t *testing.T) {
+func TestContract(t *testing.T) {
 	t.Run("extraction", func(t *testing.T) {
 		if testing.Short() {
 			t.Skip("loads packages")
@@ -88,18 +88,18 @@ func TestManifest(t *testing.T) {
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				dir := t.TempDir()
-				writeFixture(t, dir, manifestSource)
-				before, err := spec.GenerateManifest(dir)
+				writeFixture(t, dir, contractSource)
+				before, err := spec.GenerateContract(dir)
 				if err != nil {
 					t.Fatal(err)
 				}
-				source := manifestSource
+				source := contractSource
 				if tc.old != "" {
 					source = strings.Replace(source, tc.old, tc.replacement, 1)
 				}
 				source += "\nfunc stringsName() string { return \"dynamic\" }\n"
 				writeFixture(t, dir, source)
-				after, err := spec.GenerateManifest(dir)
+				after, err := spec.GenerateContract(dir)
 				if tc.wantError != "" {
 					if err == nil || !strings.Contains(err.Error(), tc.wantError) {
 						t.Fatalf("error = %v; want %q", err, tc.wantError)
@@ -129,15 +129,15 @@ func TestManifest(t *testing.T) {
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				if got := string(spec.FormatManifest(tc.packages)); got != spec.Header+tc.want {
-					t.Fatalf("manifest =\n%s\nwant\n%s%s", got, spec.Header, tc.want)
+				if got := string(spec.FormatContract(tc.packages)); got != spec.Header+tc.want {
+					t.Fatalf("contract =\n%s\nwant\n%s%s", got, spec.Header, tc.want)
 				}
 			})
 		}
 	})
 }
 
-func TestDiffManifest(t *testing.T) {
+func TestDiffContract(t *testing.T) {
 	t.Run("comparison", func(t *testing.T) {
 		tests := []struct {
 			name, current, generated, want string
@@ -161,7 +161,7 @@ func TestDiffManifest(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				got, err := spec.DiffManifest(path, []byte(tc.generated))
+				got, err := spec.DiffContract(path, []byte(tc.generated))
 				if err != nil {
 					t.Fatal(err)
 				}

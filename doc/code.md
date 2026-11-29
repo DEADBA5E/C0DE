@@ -2,7 +2,7 @@
 
 An efficient and reliable software factory needs tools and processes for the agents and humans involved.
 
-Humans need an easy way to review contract changes without reading / writing all code. This is best accomplished by "manifests" that document the shape of the API, database, and tests.
+Humans need an easy way to review contract changes without reading / writing all code. This is best accomplished by "contracts" that document the shape of the API, database, and tests.
 
 The agents need fast and deterministic feedback and validation about the code they write, and the system they are changing. This is best accomplished with deterministic hooks after code changes
 
@@ -16,7 +16,7 @@ The agents need fast and deterministic feedback and validation about the code th
 
 ### Specs
 
-Review changes to the manifests for:
+Review changes to the contracts for:
 
 - API
 - DB
@@ -44,10 +44,14 @@ We use the go analysis framework to implement custom vetters:
 We follow idiomatic Go's table driven tests with required conventions for Test -> Group -> Cases.
 
 ```go
-func TestTest(t *testing.T) {
+func TestItoa(t *testing.T) {
 	t.Run("map", func(t *testing.T) {
-		for name, want := range map[string]int{"one": 1, "two": 2} {
-			t.Run(name, func(t *testing.T) { _ = want })
+		for want, in := range map[string]int{"0": 0, "42": 42, "-7": -7} {
+			t.Run(want, func(t *testing.T) {
+				if got := strconv.Itoa(in); got != want {
+					t.Fatalf("Itoa(%d) = %q; want %q", in, got, want)
+				}
+			})
 		}
 	})
 
@@ -55,16 +59,20 @@ func TestTest(t *testing.T) {
 		tests := []struct {
 			name string
 			in   int
-			out  string
+			want string
 		}{
-			{name: "one", in: 1, out: "1"},
-			{name: "two", in: 2, out: "2"},
+			{name: "zero", in: 0, want: "0"},
+			{name: "negative", in: -7, want: "-7"},
 		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) { _ = tt.in })
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				if got := strconv.Itoa(tc.in); got != tc.want {
+					t.Fatalf("Itoa(%d) = %q; want %q", tc.in, got, tc.want)
+				}
+			})
 		}
 	})
 }
 ```
 
-Slow tests or groups opt out of `go test -short` with `if testing.Short() { t.Skip(reason) }` as their first statement, and are marked `[slow]` in the tests manifest. `god test -short` fails any test over 100ms or package over 2s.
+Slow tests or groups opt out of `go test -short` with `if testing.Short() { t.Skip(reason) }` as their first statement, and are marked `[slow]` in the tests contract. `god test -short` fails any test over 100ms or package over 2s.

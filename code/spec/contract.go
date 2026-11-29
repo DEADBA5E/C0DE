@@ -49,7 +49,7 @@ func slow(name string, isSlow bool) string {
 	return name
 }
 
-func FormatManifest(packages []PackageSpec) []byte {
+func FormatContract(packages []PackageSpec) []byte {
 	var b strings.Builder
 	b.WriteString(Header)
 	line := func(depth int, name string) {
@@ -70,17 +70,17 @@ func FormatManifest(packages []PackageSpec) []byte {
 	return []byte(b.String())
 }
 
-func ManifestSection(lines []string, i int) string {
+func ContractSection(lines []string, i int) string {
 	if i >= len(lines) {
 		i = len(lines) - 1
 	}
 	var parents []string
-	depth := manifestDepth(lines[i])
+	depth := contractDepth(lines[i])
 	for j := i - 1; j >= 0 && depth > 0; j-- {
 		if strings.HasPrefix(lines[j], "#") {
 			continue
 		}
-		if d := manifestDepth(lines[j]); d < depth {
+		if d := contractDepth(lines[j]); d < depth {
 			parents = append([]string{strings.TrimSuffix(strings.TrimSpace(lines[j]), SlowMarker)}, parents...)
 			depth = d
 		}
@@ -91,11 +91,11 @@ func ManifestSection(lines []string, i int) string {
 	return strings.TrimSpace(parents[0] + " " + strings.Join(parents[1:], "/"))
 }
 
-func manifestDepth(line string) int {
+func contractDepth(line string) int {
 	return (len(line) - len(strings.TrimLeft(line, " "))) / len(indent)
 }
 
-func GenerateManifest(dir string) ([]byte, error) {
+func GenerateContract(dir string) ([]byte, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func GenerateManifest(dir string) ([]byte, error) {
 	var patterns []string
 	for _, use := range parsed.Use {
 		if filepath.IsAbs(use.Path) || use.Path == ".." || strings.HasPrefix(use.Path, "../") {
-			return nil, errors.Newf("manifest requires workspace modules inside the repository: %s", use.Path)
+			return nil, errors.Newf("contract requires workspace modules inside the repository: %s", use.Path)
 		}
 		patterns = append(patterns, "./"+strings.TrimPrefix(filepath.ToSlash(use.Path), "./")+"/...")
 	}
@@ -148,7 +148,7 @@ func GenerateManifest(dir string) ([]byte, error) {
 			continue
 		}
 		pass := &analysis.Pass{Fset: pkg.Fset, Files: pkg.Syntax, Pkg: pkg.Types, TypesInfo: pkg.TypesInfo}
-		tests, err := manifestTests(pass)
+		tests, err := contractTests(pass)
 		if err != nil {
 			return nil, err
 		}
@@ -162,19 +162,19 @@ func GenerateManifest(dir string) ([]byte, error) {
 			return nil, errors.Newf("duplicate package %s", specs[i].Path)
 		}
 	}
-	return FormatManifest(specs), nil
+	return FormatContract(specs), nil
 }
 
-func DiffManifest(path string, generated []byte) ([]byte, error) {
+func DiffContract(path string, generated []byte) ([]byte, error) {
 	current, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
 	name := filepath.ToSlash(path)
-	return Diff(name, name+" (generated)", current, generated, ManifestSection), nil
+	return Diff(name, name+" (generated)", current, generated, ContractSection), nil
 }
 
-func manifestTests(pass *analysis.Pass) ([]TestSpec, error) {
+func contractTests(pass *analysis.Pass) ([]TestSpec, error) {
 	var diagnostics []string
 	pass.Report = func(d analysis.Diagnostic) {
 		diagnostics = append(diagnostics, fmt.Sprintf("%s: %s", pass.Fset.Position(d.Pos), d.Message))
@@ -198,7 +198,7 @@ func manifestTests(pass *analysis.Pass) ([]TestSpec, error) {
 			test := TestSpec{Name: fn.Name.Name, Slow: shortGuard(pass, fn.Body, sig.Params().At(0)) != nil}
 			for _, group := range subtests(pass, fn.Body, sig.Params().At(0)) {
 				if group.conditional {
-					return nil, manifestError(pass, group.call.Pos(), "conditional groups are unsupported")
+					return nil, contractError(pass, group.call.Pos(), "conditional groups are unsupported")
 				}
 				name := constant.StringVal(pass.TypesInfo.Types[group.call.Args[0]].Value)
 				callback := group.call.Args[1].(*ast.FuncLit)
@@ -212,7 +212,7 @@ func manifestTests(pass *analysis.Pass) ([]TestSpec, error) {
 					entry.Cases = append(entry.Cases, names...)
 				}
 				if err := uniqueNames(entry.Cases); err != nil {
-					return nil, manifestError(pass, group.call.Pos(), err.Error())
+					return nil, contractError(pass, group.call.Pos(), err.Error())
 				}
 				slices.Sort(entry.Cases)
 				test.Groups = append(test.Groups, entry)
@@ -222,7 +222,7 @@ func manifestTests(pass *analysis.Pass) ([]TestSpec, error) {
 				groupNames[i] = group.Name
 			}
 			if err := uniqueNames(groupNames); err != nil {
-				return nil, manifestError(pass, fn.Pos(), err.Error())
+				return nil, contractError(pass, fn.Pos(), err.Error())
 			}
 			slices.SortFunc(test.Groups, func(a, b GroupSpec) int { return strings.Compare(a.Name, b.Name) })
 			tests = append(tests, test)
@@ -232,8 +232,8 @@ func manifestTests(pass *analysis.Pass) ([]TestSpec, error) {
 	return tests, nil
 }
 
-func manifestError(pass *analysis.Pass, pos token.Pos, message string) error {
-	return errors.Newf("%s: spec manifest: %s", pass.Fset.Position(pos), message)
+func contractError(pass *analysis.Pass, pos token.Pos, message string) error {
+	return errors.Newf("%s: spec contract: %s", pass.Fset.Position(pos), message)
 }
 
 func uniqueNames(names []string) error {
@@ -266,7 +266,7 @@ func uniqueNames(names []string) error {
 }
 
 func caseNames(pass *analysis.Pass, body *ast.BlockStmt, child subtest) ([]string, error) {
-	fail := func(message string) ([]string, error) { return nil, manifestError(pass, child.call.Pos(), message) }
+	fail := func(message string) ([]string, error) { return nil, contractError(pass, child.call.Pos(), message) }
 	if child.conditional || len(child.loops) != 1 {
 		return fail("cases require one unconditional table loop")
 	}

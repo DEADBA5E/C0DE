@@ -11,14 +11,14 @@ import (
 )
 
 func main() {
-	dir := flag.String("dir", "contract", "manifest directory")
-	diff := flag.Bool("diff", false, "print a diff instead of writing; exit 1 if any manifest is stale")
+	dir := flag.String("dir", "contract", "contract directory")
+	diff := flag.Bool("diff", false, "print a diff instead of writing; exit 1 if any contract is stale")
 	flag.Parse()
 	os.Exit(run(*dir, *diff))
 }
 
 func generate(root string) (map[string][]byte, error) {
-	tests, err := spec.GenerateManifest(root)
+	tests, err := spec.GenerateContract(root)
 	if err != nil {
 		return nil, err
 	}
@@ -30,12 +30,12 @@ func run(dir string, diff bool) int {
 	if err != nil {
 		return fail(err)
 	}
-	manifests, err := generate(root)
+	contracts, err := generate(root)
 	if err != nil {
 		return fail(err)
 	}
-	names := make([]string, 0, len(manifests))
-	for name := range manifests {
+	names := make([]string, 0, len(contracts))
+	for name := range contracts {
 		names = append(names, name)
 	}
 	slices.Sort(names)
@@ -44,7 +44,7 @@ func run(dir string, diff bool) int {
 			return fail(err)
 		}
 		for _, name := range names {
-			if err := write(filepath.Join(dir, name), manifests[name]); err != nil {
+			if err := write(filepath.Join(dir, name), contracts[name]); err != nil {
 				return fail(err)
 			}
 		}
@@ -53,7 +53,7 @@ func run(dir string, diff bool) int {
 	status := 0
 	for _, name := range names {
 		path := filepath.Join(dir, name)
-		patch, err := spec.DiffManifest(path, manifests[name])
+		patch, err := spec.DiffContract(path, contracts[name])
 		if err != nil {
 			return fail(err)
 		}
@@ -71,7 +71,7 @@ func fail(err error) int {
 	return 2
 }
 
-// ! Rename a complete temporary file so a failure never truncates a manifest.
+// ! Rename a complete temporary file so a failure never truncates a contract.
 func write(path string, data []byte) error {
 	file, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {

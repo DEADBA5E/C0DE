@@ -127,18 +127,7 @@ dead/code/errs_test
       generated
       good
 dead/code/spec_test
-  TestDiffManifest
-    comparison
-      added case section
-      context
-      current
-      missing
-      no trailing newline
-      removed group section
-      separate hunks
-      slow parent section
-      stale
-  TestManifest
+  TestContract
     extraction [slow]
       addition
       array
@@ -172,6 +161,17 @@ dead/code/spec_test
       group without cases
       slow
       test without groups
+  TestDiffContract
+    comparison
+      added case section
+      context
+      current
+      missing
+      no trailing newline
+      removed group section
+      separate hunks
+      slow parent section
+      stale
   TestSpec
     hierarchy [slow]
       shapes
