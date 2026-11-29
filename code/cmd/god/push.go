@@ -20,9 +20,11 @@ func pushCmd(args []string) error {
 			return err
 		}
 	}
-	before, err := pushNotes(remote)
-	if err != nil {
-		return err
+	var before string
+	if len(revs) != 0 {
+		if before, err = pushNotes(remote); err != nil {
+			return err
+		}
 	}
 	fmt.Fprintln(os.Stderr, "+ git push", strings.Join(args, " "))
 	cmd := exec.Command("git", append([]string{"push"}, args...)...)
@@ -31,7 +33,7 @@ func pushCmd(args []string) error {
 	if err := cmd.Run(); err != nil {
 		return err
 	}
-	if after, _ := git("rev-parse", "--verify", "--quiet", notesRef); after != before {
+	if after, _ := git("rev-parse", "--verify", "--quiet", notesRef); len(revs) != 0 && after != before {
 		_, err = pushNotes(remote)
 	}
 	return err

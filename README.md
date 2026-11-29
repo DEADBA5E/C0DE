@@ -11,7 +11,15 @@ go install tool   # installs god ("go dev"); rerun after changing code/cmd/god
 god hooks install # git pre-commit and pre-push hooks
 ```
 
-Ensure `$(go env GOPATH)/bin` is on your `PATH`.
+Ensure `$(go env GOPATH)/bin` is on your `PATH`. To approve contract changes, add your SSH public key to
+`.github/allowed_signers` and point god at it (and, with 1Password, its agent):
+
+```sh
+git config god.approvalKey "ssh-ed25519 AAAA..."
+git config god.approvalAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+```
+
+The key must ask you on every use (in 1Password, don't remember SSH key approvals), or an agent can sign for you. When god runs on another machine than the one you sit at, set `git config god.approvalHost <host>` to sign there over SSH, so the prompt appears in front of you.
 
 ## Commands
 
@@ -25,7 +33,7 @@ god test ./code/spec       # naming packages replaces the ./code/... default
 god contract generate      # regenerate contract/; review and commit the diff
 god contract check         # print a diff and exit 1 if contract/ is stale
 god review                 # agent review of HEAD, stored in git notes; pre-push requires one
-god review approve         # approve contract/ changes; pre-push requires it when they change
+god review approve         # sign approval of contract/ changes; pre-push requires it when they change
 god review show            # print the review of HEAD
 god push                   # push reviews, then the branch; use instead of git push
 god commits                # check every commit message since main

@@ -175,7 +175,9 @@ func markAmend(source, sha, args string) bool {
 	if args == "" {
 		return source == "commit" && sha == "HEAD"
 	}
-	return slices.Contains(strings.Fields(args), "--amend")
+	return slices.ContainsFunc(strings.Fields(args), func(arg string) bool {
+		return len(arg) >= len("--am") && strings.HasPrefix("--amend", arg)
+	})
 }
 
 func amend(message string) (bool, error) {

@@ -45,18 +45,67 @@ func gitRepo(t *testing.T) func(files map[string]string) string {
 	}
 }
 
+func testKey(t *testing.T, name string) (string, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", path).CombinedOutput(); err != nil {
+		t.Fatalf("ssh-keygen: %v\n%s", err, out)
+	}
+	public, err := os.ReadFile(path + ".pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path, strings.TrimSpace(string(public))
+}
+
+func approveWith(t *testing.T, key, sha, contractOf, base string) {
+	t.Helper()
+	if out, err := exec.Command("git", "config", "god.approvalKey", key).CombinedOutput(); err != nil {
+		t.Fatalf("git config: %v\n%s", err, out)
+	}
+	signed, err := contractTree(sha)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by, err := signer(sha)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, err := contractTree(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := approval{At: time.Unix(0, 0).UTC(), By: by, Commit: sha, Contract: signed, From: from}
+	if a.Signature, err = sign(a); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := contractTree(contractOf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Contract = tree
+	if err := writeObjectNote(tree, a); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGate(t *testing.T) {
 	t.Run("verify", func(t *testing.T) {
 		if testing.Short() {
 			t.Skip("runs git")
 		}
 		tests := []struct {
-			approve string
-			base    string
-			name    string
-			review  string
-			verify  string
-			want    string
+			approve   string
+			base      string
+			bootstrap bool
+			forge     bool
+			from      string
+			name      string
+			noSigners bool
+			review    string
+			signer    string
+			verify    string
+			want      string
 		}{
 			{name: "unreviewed", verify: "code", want: "not reviewed"},
 			{name: "reviewed without contract change", review: "code", verify: "code"},
@@ -66,23 +115,49 @@ func TestGate(t *testing.T) {
 			{approve: "contract", name: "approval of other contents", review: "changed again", verify: "changed again", want: "needs human approval"},
 			{approve: "contract", base: "contract", name: "review narrower than base", review: "later", verify: "later", want: "review covers"},
 			{base: "side", name: "explicit base uses merge base", review: "code", verify: "code"},
+			{approve: "contract", name: "unknown signer", review: "contract", signer: "other", verify: "contract", want: "not signed by an allowed signer"},
+			{approve: "adds signer", name: "change adds its own signer", review: "adds signer", signer: "other", verify: "adds signer", want: "not signed by an allowed signer"},
+			{approve: "contract", forge: true, name: "signature for other contents", review: "changed again", verify: "changed again", want: "not signed by an allowed signer"},
+			{approve: "contract", bootstrap: true, name: "signers added with the first approval", review: "contract", verify: "contract"},
+			{approve: "contract", name: "base without signers", noSigners: true, review: "contract", verify: "contract", want: "GOD_BOOTSTRAP_SIGNERS"},
+			{approve: "changed again", from: "contract", name: "approval from another base", review: "changed again", verify: "changed again", want: "from another base"},
+			{approve: "contract", base: "revoked", name: "signer revoked on the base branch", review: "contract", verify: "contract", want: "not signed by an allowed signer"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				commit := gitRepo(t)
+				trusted, trustedPublic := testKey(t, "trusted")
+				other, otherPublic := testKey(t, "other")
+				signers := map[string]string{".github/allowed_signers": "test@example.com namespaces=\"god-contract\" " + trustedPublic + "\n"}
+				root := map[string]string{"contract/tests.txt": "a\n", "main.go": "package main\n"}
+				contract := map[string]string{"contract/tests.txt": "a\nb\n"}
+				switch {
+				case tc.bootstrap || tc.noSigners:
+					contract[".github/allowed_signers"] = signers[".github/allowed_signers"]
+				default:
+					root[".github/allowed_signers"] = signers[".github/allowed_signers"]
+				}
 				shas := map[string]string{}
-				shas["root"] = commit(map[string]string{"contract/tests.txt": "a\n", "main.go": "package main\n"})
+				shas["root"] = commit(root)
 				shas["code"] = commit(map[string]string{"main.go": "package main\n\nfunc main() {}\n"})
-				shas["contract"] = commit(map[string]string{"contract/tests.txt": "a\nb\n"})
+				shas["contract"] = commit(contract)
 				shas["later"] = commit(map[string]string{"main.go": "package main\n\nfunc main() { _ = 1 }\n"})
 				shas["changed again"] = commit(map[string]string{"contract/tests.txt": "a\nb\nc\n"})
+				shas["adds signer"] = commit(map[string]string{".github/allowed_signers": signers[".github/allowed_signers"] + "test@example.com namespaces=\"god-contract\" " + otherPublic + "\n", "contract/tests.txt": "a\nb\nc\nd\n"})
 				if out, err := exec.Command("git", "branch", "side", shas["root"]).CombinedOutput(); err != nil {
 					t.Fatalf("git branch: %v\n%s", err, out)
 				}
 				shas["side"] = "side"
+				if out, err := exec.Command("git", "checkout", "-q", "-b", "revoked", shas["root"]).CombinedOutput(); err != nil {
+					t.Fatalf("git checkout: %v\n%s", err, out)
+				}
+				shas["revoked"] = commit(map[string]string{".github/allowed_signers": "test@example.com namespaces=\"god-contract\" " + otherPublic + "\n"})
+				if out, err := exec.Command("git", "checkout", "-q", "main").CombinedOutput(); err != nil {
+					t.Fatalf("git checkout: %v\n%s", err, out)
+				}
 				if tc.review != "" {
 					base := shas["root"]
-					if tc.base != "" && tc.base != "side" {
+					if tc.base == "contract" {
 						base = shas[tc.base]
 					}
 					tree, err := treeOf(shas[tc.review])
@@ -94,18 +169,30 @@ func TestGate(t *testing.T) {
 					}
 				}
 				if tc.approve != "" {
-					tree, err := contractTree(shas[tc.approve])
-					if err != nil {
-						t.Fatal(err)
+					key := trusted
+					if tc.signer == "other" {
+						key = other
 					}
-					if err := writeObjectNote(tree, approval{At: time.Unix(0, 0).UTC(), By: "Test", Commit: shas[tc.approve]}); err != nil {
-						t.Fatal(err)
+					approved := shas[tc.approve]
+					if tc.forge {
+						approved = shas[tc.verify]
 					}
+					from := shas["root"]
+					if tc.from != "" {
+						from = shas[tc.from]
+					}
+					approveWith(t, key, shas[tc.approve], approved, from)
 				}
 				base := shas["root"]
-				if tc.base == "side" {
-					base = "side"
+				switch tc.base {
+				case "side", "revoked":
+					base = tc.base
 				}
+				bootstrap := ""
+				if tc.bootstrap {
+					bootstrap = "1"
+				}
+				t.Setenv("GOD_BOOTSTRAP_SIGNERS", bootstrap)
 				err := verifyCommit(shas[tc.verify], base)
 				if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 					t.Fatalf("verifyCommit = %v; want %q", err, tc.want)
@@ -179,6 +266,60 @@ func TestAmend(t *testing.T) {
 				err := commitMsg(file)
 				if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 					t.Fatalf("commitMsg = %v; want %q", err, tc.want)
+				}
+			})
+		}
+	})
+}
+
+func TestCommits(t *testing.T) {
+	t.Run("range", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("runs git")
+		}
+		tests := []struct {
+			messages []string
+			name     string
+			want     string
+		}{
+			{messages: []string{"spec: add a check\n"}, name: "good"},
+			{messages: []string{"spec: add a check\n", "Fix things.\n"}, name: "one bad", want: "1 of the commits"},
+			{messages: []string{"errs: claim another area\n"}, name: "area from the commit's own files", want: "area \"errs\" is not changed"},
+			{messages: []string{"spec: change contract\n"}, name: "contract needs a trailer", want: "Contract: why"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				gitRepo(t)(map[string]string{"README.md": "x\n"})
+				run := func(args ...string) {
+					if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+						t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+					}
+				}
+				base, err := resolve("HEAD")
+				if err != nil {
+					t.Fatal(err)
+				}
+				for i, message := range tc.messages {
+					file := "code/spec/spec.go"
+					if strings.Contains(message, "contract") {
+						file = "contract/tests.txt"
+					}
+					if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(file, []byte(strings.Repeat("x", i+1)), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					run("add", "-A")
+					run("commit", "-q", "-m", message)
+				}
+				run("checkout", "-q", "-b", "side", base)
+				run("commit", "-q", "--allow-empty", "-m", "all: side work\n")
+				run("checkout", "-q", "main")
+				run("merge", "-q", "--no-edit", "side")
+				err = commitsCmd([]string{"-base", base, "HEAD"})
+				if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+					t.Fatalf("commitsCmd = %v; want %q", err, tc.want)
 				}
 			})
 		}

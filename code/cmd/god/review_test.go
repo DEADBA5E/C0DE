@@ -158,6 +158,45 @@ func TestHooks(t *testing.T) {
 			})
 		}
 	})
+	t.Run("remote paths", func(t *testing.T) {
+		tests := []struct {
+			name string
+			path string
+			want string
+		}{
+			{name: "home relative with spaces", path: "~/Library/Group Containers/agent.sock", want: `"$HOME"/'Library/Group Containers/agent.sock'`},
+			{name: "absolute", path: "/tmp/agent.sock", want: `'/tmp/agent.sock'`},
+			{name: "quote", path: "/tmp/it's.sock", want: `'/tmp/it'\''s.sock'`},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				if got := remotePath(tc.path); got != tc.want {
+					t.Fatalf("remotePath(%q) = %s; want %s", tc.path, got, tc.want)
+				}
+			})
+		}
+	})
+	t.Run("signer principal", func(t *testing.T) {
+		signers := "a@example.com namespaces=\"god-contract\" ssh-ed25519 AAAA1\nb@example.com,c@example.com ssh-ed25519 AAAA2\n# d@example.com ssh-ed25519 AAAA3\ne@example.com ssh-ed25519 AAAA4 e@host\n"
+		tests := []struct {
+			key  string
+			name string
+			want string
+		}{
+			{key: "AAAA1", name: "with options", want: "a@example.com"},
+			{key: "AAAA2", name: "first of several principals", want: "b@example.com"},
+			{key: "AAAA3", name: "commented out"},
+			{key: "AAAA4", name: "trailing key comment", want: "e@example.com"},
+			{key: "AAAA9", name: "unknown key"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				if got := principalFor(signers, tc.key); got != tc.want {
+					t.Fatalf("principalFor(%q) = %q; want %q", tc.key, got, tc.want)
+				}
+			})
+		}
+	})
 	t.Run("unstaged", func(t *testing.T) {
 		tests := []struct {
 			name   string

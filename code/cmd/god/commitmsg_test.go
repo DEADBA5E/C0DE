@@ -39,6 +39,7 @@ func TestCommitMessage(t *testing.T) {
 			{args: "git commit --amend --no-edit", name: "amend", sha: "HEAD", source: "commit", want: true},
 			{args: "git commit --amend -m reworded", name: "amend with message", source: "message", want: true},
 			{args: "git commit --amend -F msg.txt", name: "amend with file", source: "message", want: true},
+			{args: "git commit --amen --no-edit", name: "abbreviated amend", sha: "HEAD", source: "commit", want: true},
 			{args: "git commit -C HEAD", name: "reuse message", sha: "HEAD", source: "commit"},
 			{args: "git commit -c HEAD", name: "edit reused message", sha: "HEAD", source: "commit"},
 			{args: "git commit -m new", name: "new commit", source: "message"},

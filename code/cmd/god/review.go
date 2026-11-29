@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	_ "embed"
 	"encoding/json"
 	"flag"
@@ -34,12 +33,6 @@ type finding struct {
 	Line     int    `json:"line"`
 	Message  string `json:"message"`
 	Severity string `json:"severity"`
-}
-
-type approval struct {
-	At     time.Time `json:"at"`
-	By     string    `json:"by"`
-	Commit string    `json:"commit"`
 }
 
 type note struct {
@@ -121,19 +114,6 @@ func contractTree(sha string) (string, error) {
 	return tree, nil
 }
 
-func readApproval(sha string) (*approval, error) {
-	tree, err := contractTree(sha)
-	if err != nil {
-		return nil, err
-	}
-	var a approval
-	ok, err := readObjectNote(tree, &a)
-	if !ok {
-		return nil, err
-	}
-	return &a, nil
-}
-
 type reviewOptions struct {
 	base  string
 	force bool
@@ -202,6 +182,22 @@ func review(rev string, opts reviewOptions) (string, *note, error) {
 	}
 	n.Tree = tree
 	return sha, n, writeNote(n)
+}
+
+func baseTip(sha, base string) string {
+	if base != "" {
+		if resolved, err := resolve(base); err == nil {
+			return resolved
+		}
+		return base
+	}
+	for _, candidate := range baseCandidates {
+		if ref, err := resolve(candidate); err == nil {
+			return ref
+		}
+	}
+	merged, _ := defaultBase(sha)
+	return merged
 }
 
 func reviewBase(sha, base string) (string, error) {
@@ -392,6 +388,7 @@ func verifyCmd(args []string) error {
 }
 
 func verifyCommit(sha, base string) error {
+	tip := baseTip(sha, base)
 	base, err := reviewBase(sha, base)
 	if err != nil {
 		return err
@@ -411,57 +408,11 @@ func verifyCommit(sha, base string) error {
 	if err != nil {
 		return err
 	}
-	approved, err := readApproval(sha)
-	if err != nil {
-		return err
+	var approved *approval
+	if contractChanged {
+		if approved, err = trustedApproval(sha, base, tip); err != nil {
+			return errors.Wrapf(err, "commit %.12s", sha)
+		}
 	}
 	return errors.Wrapf(verify(n, contractChanged, approved), "commit %.12s", sha)
-}
-
-func approveCmd(args []string) error {
-	sha, err := resolve(revArg(args))
-	if err != nil {
-		return errors.Newf("unknown revision %q", revArg(args))
-	}
-	base, err := reviewBase(sha, "")
-	if err != nil {
-		return err
-	}
-	diff, err := git("diff", base, sha, "--", contractDir)
-	if err != nil {
-		return err
-	}
-	if diff == "" {
-		return errors.Newf("no contract changes between %.12s and %.12s", base, sha)
-	}
-	fmt.Println(diff)
-	ok, err := confirm("Approve these contract changes? [y/N] ")
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return errors.New("not approved")
-	}
-	tree, err := contractTree(sha)
-	if err != nil {
-		return err
-	}
-	name, _ := git("config", "user.name")
-	email, _ := git("config", "user.email")
-	return writeObjectNote(tree, approval{At: time.Now().UTC().Truncate(time.Second), By: strings.TrimSpace(name + " <" + email + ">"), Commit: sha})
-}
-
-func confirm(question string) (bool, error) {
-	tty, err := os.Open("/dev/tty")
-	if err != nil {
-		return false, errors.New("approval needs a person at a terminal; run god review approve in your own shell")
-	}
-	defer tty.Close()
-	fmt.Fprint(os.Stderr, question)
-	answer, err := bufio.NewReader(tty).ReadString('\n')
-	if err != nil && answer == "" {
-		return false, errors.Wrap(err, "read answer")
-	}
-	answer = strings.ToLower(strings.TrimSpace(answer))
-	return answer == "y" || answer == "yes", nil
 }

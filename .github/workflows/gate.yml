@@ -1,0 +1,40 @@
+name: gate
+
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_REF: ${{ github.base_ref }}
+      GOTOOLCHAIN: local
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.clone_url }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the pull request's commits and this repository's reviews
+        run: |
+          git fetch --no-tags "$HEAD_REPO" "$HEAD_SHA"
+          git fetch origin '+refs/notes/god-review:refs/notes/god-review' || echo "no reviews pushed yet"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: Build god from the base branch
+        run: (cd code && go build -o "$RUNNER_TEMP/god" ./cmd/god)
+      - name: Check commit messages
+        run: '"$RUNNER_TEMP/god" commits -base "origin/$BASE_REF" "$HEAD_SHA"'
+      - name: Verify review and contract approval
+        run: '"$RUNNER_TEMP/god" review verify -base "origin/$BASE_REF" "$HEAD_SHA"'
