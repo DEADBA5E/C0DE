@@ -46,19 +46,19 @@ func TestContract(t *testing.T) {
 			t.Skip("loads packages")
 		}
 		tests := []struct {
+			changed     bool
 			name        string
 			old         string
 			replacement string
 			wantError   string
-			changed     bool
 		}{
 			{name: "unchanged"},
 			{name: "row order", old: `{"beta", 2}, {"alpha", 1}`, replacement: `{"alpha", 1}, {"beta", 2}`},
 			{name: "formatting", old: `func TestExample`, replacement: "\n// documentation\nfunc TestExample"},
 			{name: "body", old: `t.Log(tc.input)`, replacement: `t.Log("different body")`},
-			{name: "rename", old: `"alpha"`, replacement: `"gamma"`, changed: true},
-			{name: "addition", old: `{"alpha", 1}`, replacement: `{"alpha", 1}, {"gamma", 3}`, changed: true},
-			{name: "removal", old: `{"beta", 2}, `, replacement: ``, changed: true},
+			{changed: true, name: "rename", old: `"alpha"`, replacement: `"gamma"`},
+			{changed: true, name: "addition", old: `{"alpha", 1}`, replacement: `{"alpha", 1}, {"gamma", 3}`},
+			{changed: true, name: "removal", old: `{"beta", 2}, `, replacement: ``},
 			{name: "keyed struct", old: `{"beta", 2}, {"alpha", 1}`, replacement: `{input: 2, name: "beta"}, {name: "alpha", input: 1}`},
 			{name: "array", old: `[]struct`, replacement: `[...]struct`},
 			{name: "sparse array", old: `[]struct`, replacement: `[3]struct`, wantError: "sparse array"},
@@ -71,18 +71,18 @@ func TestContract(t *testing.T) {
   for _, tc := range tests {
    t.Run(tc.name, func(t *testing.T) { t.Log(tc.input) })`, replacement: `for _, name := range []string{"alpha", "beta"} {
    t.Run(name, func(t *testing.T) {})`},
-			{name: "external tests", old: `package sample`, replacement: `package sample_test`, changed: true},
+			{changed: true, name: "external tests", old: `package sample`, replacement: `package sample_test`},
 			{name: "duplicate", old: `"alpha"`, replacement: `"beta"`, wantError: "duplicate or runtime-colliding"},
 			{name: "runtime collision", old: `{"beta", 2}, {"alpha", 1}`, replacement: `{"a b", 2}, {"a_b", 1}`, wantError: "duplicate or runtime-colliding"},
 			{name: "slash", old: `"alpha"`, replacement: `"a/b"`, wantError: "contain no slash"},
 			{name: "newline", old: `"alpha"`, replacement: `"a\nb"`, wantError: "control characters"},
 			{name: "padded", old: `"alpha"`, replacement: `" alpha"`, wantError: "leading or trailing space"},
-			{name: "slow group", old: ` t.Run("group", func(t *testing.T) {`, replacement: ` t.Run("group", func(t *testing.T) { if testing.Short() { t.Skip("slow") }`, changed: true},
-			{name: "slow test", old: `func TestExample(t *testing.T) {`, replacement: `func TestExample(t *testing.T) { if testing.Short() { t.Skip("slow") }`, changed: true},
+			{changed: true, name: "slow group", old: ` t.Run("group", func(t *testing.T) {`, replacement: ` t.Run("group", func(t *testing.T) { if testing.Short() { t.Skip("slow") }`},
+			{changed: true, name: "slow test", old: `func TestExample(t *testing.T) {`, replacement: `func TestExample(t *testing.T) { if testing.Short() { t.Skip("slow") }`},
 			{name: "slow marker name", old: `"alpha"`, replacement: `"alpha [slow]"`, wantError: "must not end in"},
 			{name: "dynamic", old: `"alpha"`, replacement: `stringsName()`, wantError: "constant string"},
 			{name: "mutation", old: `for _, tc := range tests`, replacement: `tests[0].name = "changed"; for _, tc := range tests`, wantError: "no mutations or aliases"},
-			{name: "conditional", old: `t.Run(tc.name, func(t *testing.T) { t.Log(tc.input) })`, replacement: `if tc.input > 0 { t.Run(tc.name, func(t *testing.T) {}) }`, wantError: "unconditional table loop"},
+			{name: "conditional", old: `t.Run(tc.name, func(t *testing.T) { t.Log(tc.input) })`, replacement: `if tc.input > 0 { t.Run(tc.name, func(t *testing.T) {}) }`, wantError: "cases must run unconditionally"},
 			{name: "computed table", old: `[]struct{name string; input int}{{"beta", 2}, {"alpha", 1}}`, replacement: `make([]struct{name string; input int}, 1)`, wantError: "computed tables"},
 		}
 		for _, tc := range tests {
@@ -122,10 +122,10 @@ func TestContract(t *testing.T) {
 			want     string
 		}{
 			{name: "empty"},
-			{name: "cases", packages: []spec.PackageSpec{{Path: "example.com/a", Tests: []spec.TestSpec{{Name: "TestA", Groups: []spec.GroupSpec{{Name: "group", Cases: []string{"one", "two words"}}}}}}}, want: "example.com/a\n  TestA\n    group\n      one\n      two words\n"},
+			{name: "cases", packages: []spec.PackageSpec{{Path: "example.com/a", Tests: []spec.TestSpec{{Groups: []spec.GroupSpec{{Cases: []string{"one", "two words"}, Name: "group"}}, Name: "TestA"}}}}, want: "example.com/a\n  TestA\n    group\n      one\n      two words\n"},
 			{name: "test without groups", packages: []spec.PackageSpec{{Path: "example.com/a", Tests: []spec.TestSpec{{Name: "TestA"}, {Name: "TestB"}}}}, want: "example.com/a\n  TestA\n  TestB\n"},
-			{name: "slow", packages: []spec.PackageSpec{{Path: "example.com/a", Tests: []spec.TestSpec{{Name: "TestA", Slow: true, Groups: []spec.GroupSpec{{Name: "group", Slow: true, Cases: []string{"one"}}}}}}}, want: "example.com/a\n  TestA [slow]\n    group [slow]\n      one\n"},
-			{name: "group without cases", packages: []spec.PackageSpec{{Path: "example.com/a", Tests: []spec.TestSpec{{Name: "TestA", Groups: []spec.GroupSpec{{Name: "group"}}}}}}, want: "example.com/a\n  TestA\n    group\n"},
+			{name: "slow", packages: []spec.PackageSpec{{Path: "example.com/a", Tests: []spec.TestSpec{{Groups: []spec.GroupSpec{{Cases: []string{"one"}, Name: "group", Slow: true}}, Name: "TestA", Slow: true}}}}, want: "example.com/a\n  TestA [slow]\n    group [slow]\n      one\n"},
+			{name: "group without cases", packages: []spec.PackageSpec{{Path: "example.com/a", Tests: []spec.TestSpec{{Groups: []spec.GroupSpec{{Name: "group"}}, Name: "TestA"}}}}, want: "example.com/a\n  TestA\n    group\n"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -140,18 +140,18 @@ func TestContract(t *testing.T) {
 func TestDiffContract(t *testing.T) {
 	t.Run("comparison", func(t *testing.T) {
 		tests := []struct {
-			name, current, generated, want string
+			current, generated, name, want string
 			missing                        bool
 		}{
-			{name: "current", current: "same\n", generated: "same\n"},
-			{name: "stale", current: "old\n", generated: "new\n", want: "@@ -1 +1 @@\n-old\n+new\n"},
-			{name: "missing", generated: "new\n", missing: true, want: "@@ -0,0 +1 @@\n+new\n"},
-			{name: "context", current: "1\n2\n3\n4\n5\n6\n7\n8\n9\n", generated: "1\n2\n3\n4\nfive\n6\n7\n8\n9\n", want: "@@ -2,7 +2,7 @@\n 2\n 3\n 4\n-5\n+five\n 6\n 7\n 8\n"},
-			{name: "separate hunks", current: "a\n1\n2\n3\n4\n5\n6\n7\nb\n", generated: "A\n1\n2\n3\n4\n5\n6\n7\nB\n", want: "@@ -1,4 +1,4 @@\n-a\n+A\n 1\n 2\n 3\n@@ -6,4 +6,4 @@\n 5\n 6\n 7\n-b\n+B\n"},
-			{name: "no trailing newline", current: "old", generated: "new\n", want: "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n"},
-			{name: "added case section", current: "p\n  TestA\n    g\n      a\n      b\n      c\n      d\n      e\n", generated: "p\n  TestA\n    g\n      a\n      b\n      c\n      d\n      e\n      f\n", want: "@@ -6,3 +6,4 @@ p TestA/g\n       c\n       d\n       e\n+      f\n"},
-			{name: "slow parent section", current: "p\n  TestA [slow]\n    g [slow]\n      a\n", generated: "p\n  TestA [slow]\n    g [slow]\n      a\n      b\n", want: "@@ -2,3 +2,4 @@ p TestA/g\n   TestA [slow]\n     g [slow]\n       a\n+      b\n"},
-			{name: "removed group section", current: "p\n  TestA\n    g\n      a\n  TestB\n    h\n      x\n", generated: "p\n  TestA\n    g\n      a\n  TestB\n", want: "@@ -3,5 +3,3 @@ p TestB\n     g\n       a\n   TestB\n-    h\n-      x\n"},
+			{current: "same\n", generated: "same\n", name: "current"},
+			{current: "old\n", generated: "new\n", name: "stale", want: "@@ -1 +1 @@\n-old\n+new\n"},
+			{generated: "new\n", missing: true, name: "missing", want: "@@ -0,0 +1 @@\n+new\n"},
+			{current: "1\n2\n3\n4\n5\n6\n7\n8\n9\n", generated: "1\n2\n3\n4\nfive\n6\n7\n8\n9\n", name: "context", want: "@@ -2,7 +2,7 @@\n 2\n 3\n 4\n-5\n+five\n 6\n 7\n 8\n"},
+			{current: "a\n1\n2\n3\n4\n5\n6\n7\nb\n", generated: "A\n1\n2\n3\n4\n5\n6\n7\nB\n", name: "separate hunks", want: "@@ -1,4 +1,4 @@\n-a\n+A\n 1\n 2\n 3\n@@ -6,4 +6,4 @@\n 5\n 6\n 7\n-b\n+B\n"},
+			{current: "old", generated: "new\n", name: "no trailing newline", want: "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n"},
+			{current: "p\n  TestA\n    g\n      a\n      b\n      c\n      d\n      e\n", generated: "p\n  TestA\n    g\n      a\n      b\n      c\n      d\n      e\n      f\n", name: "added case section", want: "@@ -6,3 +6,4 @@ p TestA/g\n       c\n       d\n       e\n+      f\n"},
+			{current: "p\n  TestA [slow]\n    g [slow]\n      a\n", generated: "p\n  TestA [slow]\n    g [slow]\n      a\n      b\n", name: "slow parent section", want: "@@ -2,3 +2,4 @@ p TestA/g\n   TestA [slow]\n     g [slow]\n       a\n+      b\n"},
+			{current: "p\n  TestA\n    g\n      a\n  TestB\n    h\n      x\n", generated: "p\n  TestA\n    g\n      a\n  TestB\n", name: "removed group section", want: "@@ -3,5 +3,3 @@ p TestB\n     g\n       a\n   TestB\n-    h\n-      x\n"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

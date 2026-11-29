@@ -64,7 +64,7 @@ func hookCmd(args []string) error {
 	}
 	switch args[0] {
 	case "pre-commit":
-		return checks(vetAll, shortTests, contractCheck)
+		return staged(func() error { return checks(vetAll, shortTests, contractCheck) })
 	case "commit-msg":
 		if len(args) < 2 {
 			return errors.New("usage: god hook commit-msg <file>")
@@ -74,7 +74,7 @@ func hookCmd(args []string) error {
 		if len(args) < 2 {
 			return errors.New("usage: god hook prepare-commit-msg <file> [source [sha]]")
 		}
-		return prepareCommitMsg(args[1], argAt(args, 2))
+		return prepareCommitMsg(args[1], argAt(args, 2), argAt(args, 3))
 	case "pre-push":
 		if len(args) < 2 {
 			return errors.New("usage: god hook pre-push <remote> [url]")
@@ -101,6 +101,43 @@ func checks(steps ...func() error) error {
 		}
 	}
 	return nil
+}
+
+func staged(step func() error) error {
+	status, err := git("status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return err
+	}
+	if !unstaged(status) {
+		return step()
+	}
+	dir, err := os.MkdirTemp("", "god-staged-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	if _, err := git("checkout-index", "--all", "--prefix="+dir+"/"); err != nil {
+		return err
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	if err := os.Chdir(dir); err != nil {
+		return err
+	}
+	defer os.Chdir(wd)
+	fmt.Fprintln(os.Stderr, "god: checking the staged snapshot in", dir)
+	return step()
+}
+
+func unstaged(status string) bool {
+	for _, line := range strings.Split(status, "\n") {
+		if len(line) >= 2 && (line[1] != ' ' || line[:2] == "??") {
+			return true
+		}
+	}
+	return false
 }
 
 type push struct {
@@ -147,26 +184,10 @@ func prePush(remote string, stdin io.Reader) error {
 			return err
 		}
 	}
-	pushNotes(remote)
+	if os.Getenv("GOD_PUSH") == "" {
+		fmt.Fprintf(os.Stderr, "god: reviews are not pushed by git push; use god push, or git push %s %s, so CI can verify them\n", remote, notesRef)
+	}
 	return nil
-}
-
-func pushNotes(remote string) {
-	refspec := notesRef + ":" + notesRef
-	if _, err := git("push", "--no-verify", remote, refspec); err == nil {
-		return
-	}
-	merged := notesRef + "-remote"
-	_, err := git("fetch", remote, "+"+notesRef+":"+merged)
-	if err == nil {
-		_, err = git("notes", "--ref="+notesRef, "merge", "-s", "ours", merged)
-	}
-	if err == nil {
-		_, err = git("push", "--no-verify", remote, refspec)
-	}
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "god: warning: reviews not pushed to %s: %v\n", remote, err)
-	}
 }
 
 func claudeEdit(stdin io.Reader) error {

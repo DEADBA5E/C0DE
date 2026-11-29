@@ -12,8 +12,8 @@ import (
 const Prefix = "// !"
 
 var Analyzer = &analysis.Analyzer{
-	Name: "comment",
 	Doc:  "reject comments unless prefixed with " + strconv.Quote(Prefix) + "; directives and generated files are exempt",
+	Name: "comment",
 	Run:  run,
 }
 

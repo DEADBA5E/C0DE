@@ -34,6 +34,13 @@ jobs:
       - run: god vet
       - run: god contract check
       - run: god test -short
+      - name: Check commit messages
+        if: github.event_name == 'pull_request'
+        run: god commits -base "origin/$BASE_REF" HEAD
+        env:
+          BASE_REF: ${{ github.base_ref }}
       - name: Verify review
         if: github.event_name == 'pull_request'
-        run: god review verify -base origin/${{ github.base_ref }} HEAD
+        run: god review verify -base "origin/$BASE_REF" HEAD
+        env:
+          BASE_REF: ${{ github.base_ref }}

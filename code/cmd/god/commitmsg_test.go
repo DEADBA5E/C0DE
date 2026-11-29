@@ -9,16 +9,16 @@ import (
 func TestCommitMessage(t *testing.T) {
 	t.Run("areas", func(t *testing.T) {
 		tests := []struct {
-			name  string
 			files []string
+			name  string
 			want  []string
 		}{
-			{name: "package", files: []string{"code/spec/spec.go"}, want: []string{"spec"}},
-			{name: "nested package", files: []string{"code/cmd/god/main.go", "code/cmd/god/hooks.go"}, want: []string{"cmd/god"}},
-			{name: "testdata belongs to its package", files: []string{"code/spec/testdata/src/shape/shape_test.go"}, want: []string{"spec"}},
-			{name: "module root", files: []string{"code/go.mod"}, want: []string{"code"}},
-			{name: "top-level directory", files: []string{"doc/review.md", "contract/tests.txt"}, want: []string{"contract", "doc"}},
-			{name: "root file", files: []string{"README.md"}, want: []string{"all"}},
+			{files: []string{"code/spec/spec.go"}, name: "package", want: []string{"spec"}},
+			{files: []string{"code/cmd/god/main.go", "code/cmd/god/hooks.go"}, name: "nested package", want: []string{"cmd/god"}},
+			{files: []string{"code/spec/testdata/src/shape/shape_test.go"}, name: "testdata belongs to its package", want: []string{"spec"}},
+			{files: []string{"code/go.mod"}, name: "module root", want: []string{"code"}},
+			{files: []string{"doc/review.md", "contract/tests.txt"}, name: "top-level directory", want: []string{"contract", "doc"}},
+			{files: []string{"README.md"}, name: "root file", want: []string{"all"}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -28,41 +28,63 @@ func TestCommitMessage(t *testing.T) {
 			})
 		}
 	})
+	t.Run("amend detection", func(t *testing.T) {
+		tests := []struct {
+			args   string
+			name   string
+			sha    string
+			source string
+			want   bool
+		}{
+			{args: "git commit --amend --no-edit", name: "amend", sha: "HEAD", source: "commit", want: true},
+			{args: "git commit --amend -m reworded", name: "amend with message", source: "message", want: true},
+			{args: "git commit --amend -F msg.txt", name: "amend with file", source: "message", want: true},
+			{args: "git commit -C HEAD", name: "reuse message", sha: "HEAD", source: "commit"},
+			{args: "git commit -c HEAD", name: "edit reused message", sha: "HEAD", source: "commit"},
+			{args: "git commit -m new", name: "new commit", source: "message"},
+			{name: "unknown parent amend", sha: "HEAD", source: "commit", want: true},
+			{name: "unknown parent message", source: "message"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				if got := markAmend(tc.source, tc.sha, tc.args); got != tc.want {
+					t.Fatalf("markAmend(%q, %q, %q) = %v; want %v", tc.source, tc.sha, tc.args, got, tc.want)
+				}
+			})
+		}
+	})
 	t.Run("check", func(t *testing.T) {
 		code := []string{"code/spec/spec.go", "code/cmd/god/main.go"}
 		withContract := append([]string{"contract/tests.txt"}, code...)
 		tests := []struct {
-			name    string
-			msg     string
-			files   []string
-			amended []string
-			want    string
+			files []string
+			msg   string
+			name  string
+			want  string
 		}{
-			{name: "amend keeps areas of the amended commit", msg: "spec: reject misplaced guards\n", files: []string{"code/cmd/god/main.go"}, amended: []string{"code/spec/spec.go"}},
-			{name: "reword with contract trailer", msg: "spec: mark slow groups\n\nContract: groups skipped under -short are marked\n", files: withContract, amended: withContract},
-			{name: "title only", msg: "spec: reject misplaced guards\n", files: code},
-			{name: "two areas", msg: "spec, cmd/god: share flag parsing\n", files: code},
-			{name: "all", msg: "all: rename module\n", files: code},
-			{name: "body and trailer", msg: "spec: reject misplaced guards\n\nExplains why.\n\nCo-Authored-By: A Person <a@example.com>\n", files: code},
-			{name: "git comments ignored", msg: "spec: reject misplaced guards\n# Please enter the commit message\n", files: code},
-			{name: "contract trailer", msg: "spec: mark slow groups\n\nContract: groups skipped under -short are marked\n", files: withContract},
-			{name: "fixup", msg: "fixup! anything goes\n", files: code},
-			{name: "revert", msg: "Revert \"spec: x\"\n", files: code},
-			{name: "empty", msg: "# only comments\n", files: code, want: "empty commit message"},
-			{name: "no area", msg: "reject misplaced guards\n", files: code, want: "must start with \"area: \""},
-			{name: "unchanged area", msg: "errs: reject misplaced guards\n", files: code, want: "area \"errs\" is not changed"},
-			{name: "uppercase", msg: "spec: Reject misplaced guards\n", files: code, want: "lowercase"},
-			{name: "period", msg: "spec: reject misplaced guards.\n", files: code, want: "period"},
-			{name: "long title", msg: "spec: " + strings.Repeat("x", 70) + "\n", files: code, want: "title is 76 characters"},
-			{name: "no blank line", msg: "spec: reject guards\nbody\n", files: code, want: "second line must be blank"},
-			{name: "long body line", msg: "spec: reject guards\n\n" + strings.Repeat("word ", 20) + "\n", files: code, want: "wrap at 72"},
-			{name: "long url allowed", msg: "spec: reject guards\n\nhttps://example.com/" + strings.Repeat("x", 80) + "\n", files: code},
-			{name: "missing contract trailer", msg: "spec: mark slow groups\n", files: withContract, want: "Contract: why"},
-			{name: "empty contract trailer", msg: "spec: mark slow groups\n\nContract:\n", files: withContract, want: "Contract: why"},
+			{files: code, msg: "spec: reject misplaced guards\n", name: "title only"},
+			{files: code, msg: "spec, cmd/god: share flag parsing\n", name: "two areas"},
+			{files: code, msg: "all: rename module\n", name: "all"},
+			{files: code, msg: "spec: reject misplaced guards\n\nExplains why.\n\nCo-Authored-By: A Person <a@example.com>\n", name: "body and trailer"},
+			{files: code, msg: "spec: reject misplaced guards\n# Please enter the commit message\n", name: "git comments ignored"},
+			{files: withContract, msg: "spec: mark slow groups\n\nContract: groups skipped under -short are marked\n", name: "contract trailer"},
+			{files: code, msg: "fixup! anything goes\n", name: "fixup"},
+			{files: code, msg: "Revert \"spec: x\"\n", name: "revert"},
+			{files: code, msg: "# only comments\n", name: "empty", want: "empty commit message"},
+			{files: code, msg: "reject misplaced guards\n", name: "no area", want: "must start with \"area: \""},
+			{files: code, msg: "errs: reject misplaced guards\n", name: "unchanged area", want: "area \"errs\" is not changed"},
+			{files: code, msg: "spec: Reject misplaced guards\n", name: "uppercase", want: "lowercase"},
+			{files: code, msg: "spec: reject misplaced guards.\n", name: "period", want: "period"},
+			{files: code, msg: "spec: " + strings.Repeat("x", 70) + "\n", name: "long title", want: "title is 76 characters"},
+			{files: code, msg: "spec: reject guards\nbody\n", name: "no blank line", want: "second line must be blank"},
+			{files: code, msg: "spec: reject guards\n\n" + strings.Repeat("word ", 20) + "\n", name: "long body line", want: "wrap at 72"},
+			{files: code, msg: "spec: reject guards\n\nhttps://example.com/" + strings.Repeat("x", 80) + "\n", name: "long url allowed"},
+			{files: withContract, msg: "spec: mark slow groups\n", name: "missing contract trailer", want: "Contract: why"},
+			{files: withContract, msg: "spec: mark slow groups\n\nContract:\n", name: "empty contract trailer", want: "Contract: why"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				err := checkMessage(tc.msg, tc.files, tc.amended...)
+				err := checkMessage(tc.msg, tc.files)
 				if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 					t.Fatalf("checkMessage = %v; want %q", err, tc.want)
 				}

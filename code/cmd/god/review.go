@@ -17,10 +17,10 @@ import (
 )
 
 const (
-	notesRef     = "refs/notes/god-review"
 	checklist    = "doc/review.md"
 	contractDir  = "contract/"
 	maxDiffBytes = 400 << 10
+	notesRef     = "refs/notes/god-review"
 )
 
 //go:embed review.md
@@ -30,28 +30,28 @@ var instructions string
 var reviewSchema string
 
 type finding struct {
-	Severity string `json:"severity"`
 	File     string `json:"file"`
 	Line     int    `json:"line"`
 	Message  string `json:"message"`
+	Severity string `json:"severity"`
 }
 
 type approval struct {
-	By     string    `json:"by"`
 	At     time.Time `json:"at"`
+	By     string    `json:"by"`
 	Commit string    `json:"commit"`
 }
 
 type note struct {
-	Version  int       `json:"version"`
-	Commit   string    `json:"commit"`
-	Tree     string    `json:"tree"`
 	Base     string    `json:"base"`
-	Reviewer string    `json:"reviewer,omitempty"`
+	Commit   string    `json:"commit"`
 	CostUSD  float64   `json:"cost_usd,omitempty"`
-	Summary  string    `json:"summary,omitempty"`
 	Findings []finding `json:"findings"`
 	Reviewed bool      `json:"reviewed"`
+	Reviewer string    `json:"reviewer,omitempty"`
+	Summary  string    `json:"summary,omitempty"`
+	Tree     string    `json:"tree"`
+	Version  int       `json:"version"`
 }
 
 func (n *note) blocking() []finding {
@@ -136,8 +136,8 @@ func readApproval(sha string) (*approval, error) {
 
 type reviewOptions struct {
 	base  string
-	model string
 	force bool
+	model string
 }
 
 func reviewCmd(args []string) error {
@@ -238,7 +238,7 @@ func runReviewer(sha, base, model string) (*note, error) {
 		return nil, err
 	}
 	if strings.TrimSpace(diff) == "" {
-		return &note{Version: 1, Commit: sha, Base: base, Reviewed: true, Summary: "No changes."}, nil
+		return &note{Base: base, Commit: sha, Reviewed: true, Summary: "No changes.", Version: 1}, nil
 	}
 	root, err := gitRoot()
 	if err != nil {
@@ -310,14 +310,14 @@ func prompt(sha, base, questions, messages, diff string) string {
 
 func parseReviewer(out []byte) (*note, error) {
 	var result struct {
-		IsError          bool    `json:"is_error"`
-		Result           string  `json:"result"`
-		TotalCostUSD     float64 `json:"total_cost_usd"`
+		IsError          bool                       `json:"is_error"`
+		ModelUsage       map[string]json.RawMessage `json:"modelUsage"`
+		Result           string                     `json:"result"`
 		StructuredOutput *struct {
-			Summary  string    `json:"summary"`
 			Findings []finding `json:"findings"`
+			Summary  string    `json:"summary"`
 		} `json:"structured_output"`
-		ModelUsage map[string]json.RawMessage `json:"modelUsage"`
+		TotalCostUSD float64 `json:"total_cost_usd"`
 	}
 	if err := json.Unmarshal(out, &result); err != nil {
 		return nil, errors.Wrap(err, "parse claude output")
@@ -334,12 +334,12 @@ func parseReviewer(out []byte) (*note, error) {
 		findings = []finding{}
 	}
 	return &note{
-		Version:  1,
-		Reviewer: strings.Join(append([]string{"claude"}, models...), " "),
 		CostUSD:  result.TotalCostUSD,
-		Summary:  result.StructuredOutput.Summary,
 		Findings: findings,
 		Reviewed: true,
+		Reviewer: strings.Join(append([]string{"claude"}, models...), " "),
+		Summary:  result.StructuredOutput.Summary,
+		Version:  1,
 	}, nil
 }
 
@@ -419,16 +419,11 @@ func verifyCommit(sha, base string) error {
 }
 
 func approveCmd(args []string) error {
-	flags := flag.NewFlagSet("review approve", flag.ContinueOnError)
-	baseFlag := flags.String("base", "", "base revision (default: merge base with origin/HEAD, origin/main or main)")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	sha, err := resolve(revArg(flags.Args()))
+	sha, err := resolve(revArg(args))
 	if err != nil {
-		return errors.Newf("unknown revision %q", revArg(flags.Args()))
+		return errors.Newf("unknown revision %q", revArg(args))
 	}
-	base, err := reviewBase(sha, *baseFlag)
+	base, err := reviewBase(sha, "")
 	if err != nil {
 		return err
 	}
@@ -453,7 +448,7 @@ func approveCmd(args []string) error {
 	}
 	name, _ := git("config", "user.name")
 	email, _ := git("config", "user.email")
-	return writeObjectNote(tree, approval{By: strings.TrimSpace(name + " <" + email + ">"), At: time.Now().UTC().Truncate(time.Second), Commit: sha})
+	return writeObjectNote(tree, approval{At: time.Now().UTC().Truncate(time.Second), By: strings.TrimSpace(name + " <" + email + ">"), Commit: sha})
 }
 
 func confirm(question string) (bool, error) {

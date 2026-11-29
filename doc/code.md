@@ -10,7 +10,7 @@ The agents need fast and deterministic feedback and validation about the code th
 - `go test -short` after small harness turns
 - `go test` before commit and push
 
-`god hook` runs these: Claude Code runs `god vet` after edits and `fix`, `vet`, `test -short` and `contract check` before stopping (`.claude/settings.json`). Git runs the same checks on commit, and on push runs `go test`, then requires an agent review (`god review`) of each pushed tree against [review.md](review.md). Reviews are git notes on the tree in `refs/notes/god-review`, pushed alongside the branch. A change to `contract/` also needs a human `god review approve`, which covers the approved contents across later commits. CI (`.github/workflows/check.yml`) repeats vet, the contract check and short tests on every pull request, and fails unless the head commit has a passing review and any needed approval. Notes can be written by anyone with push access, so these gates catch mistakes and skipped steps, not a determined bypass.
+`god hook` runs these: Claude Code runs `god vet` after edits and `fix`, `vet`, `test -short` and `contract check` before stopping (`.claude/settings.json`). Git runs the same checks on the staged snapshot at commit, and on push runs `go test`, then requires an agent review (`god review`) of each pushed tree against [review.md](review.md). Reviews are git notes on the tree in `refs/notes/god-review`; `god push` pushes them before the branch so CI can find them. A change to `contract/` also needs a human `god review approve`, which covers the approved contents across later commits. CI (`.github/workflows/check.yml`) repeats vet, the contract check and short tests on every pull request, checks every commit message, and fails unless the head commit has a passing review and any needed approval. Notes can be written by anyone with push access, so these gates catch mistakes and skipped steps, not a determined bypass. CI reads notes only from this repository, so a maintainer reviews, approves and pushes the notes for a pull request from a fork.
 
 ## Humans
 
@@ -37,7 +37,7 @@ We use the go analysis framework to implement custom vetters:
 - Consistent errors package: `errs` requires `github.com/cockroachdb/errors`, rejecting `errors`, `github.com/pkg/errors`, `golang.org/x/xerrors` and `fmt.Errorf`. `go fix` rewrites the `errors` and `pkg/errors` imports.
 - Consistent test spec structure
 - No comments: `comment` rejects every comment not prefixed `// !`, marking the rare comment that explains something code can't. Directives (`//go:build`, `//go:generate`, `//export`, `//line`) and generated files are exempt.
-- Lexigraphical sorting
+- Lexicographical sorting: `sorted` requires sorted struct fields (embedded first), interface methods, keyed struct and map literals, and package-level `const` and `var` blocks. `god fix` sorts them, except structs with positional literals or field tags, elements that call functions, and blocks using `iota`, where order can matter. Sorting other structs still changes their reflection order. `god vet` also requires gofmt formatting.
 
 ### Specs
 

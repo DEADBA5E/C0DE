@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/cockroachdb/errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,22 +15,24 @@ import (
 var defaultPackages = []string{"./code/..."}
 
 type command struct {
-	usage string
 	run   func(args []string) error
+	usage string
 }
 
 var commands = map[string]command{
-	"build":    {"build [go build flags]  compile the custom analyzer to bin/", build},
-	"test":     {"test [go test flags] [packages]  with -short, fail tests over 100ms or packages over 2s", test},
-	"vet":      {"vet [go vet flags] [packages]  standard and custom analyzers", vet},
-	"fix":      {"fix [go fix flags] [packages]  apply custom suggested fixes", fix},
-	"contract": {"contract generate|check [go build flags]  write contract/, or diff it and exit 1 if stale", contractCmd},
-	"review":   {"review [-base rev] [-model m] [-force] [rev] | review show|verify|approve [rev]  agent review stored in git notes", reviewCmd},
-	"hooks":    {"hooks install  point git at .githooks (commit-msg, pre-commit, pre-push, prepare-commit-msg)", hooksCmd},
-	"hook":     {"hook <name> [args]  run a git or Claude Code hook", hookCmd},
+	"build":    {run: build, usage: "build [go build flags]  compile the custom analyzer to bin/"},
+	"commits":  {run: commitsCmd, usage: "commits [-base rev] [rev]  check every commit message since the base"},
+	"contract": {run: contractCmd, usage: "contract generate|check [go build flags]  write contract/, or diff it and exit 1 if stale"},
+	"fix":      {run: fix, usage: "fix [analyzer flags] [packages]  apply custom suggested fixes, then gofmt"},
+	"hook":     {run: hookCmd, usage: "hook <name> [args]  run a git or Claude Code hook"},
+	"hooks":    {run: hooksCmd, usage: "hooks install  point git at .githooks (commit-msg, pre-commit, pre-push, prepare-commit-msg)"},
+	"push":     {run: pushCmd, usage: "push [git push args]  push reviews, then git push (which runs the pre-push gate)"},
+	"review":   {run: reviewCmd, usage: "review [-base rev] [-model m] [-force] [rev] | review show|verify|approve [rev]  agent review stored in git notes"},
+	"test":     {run: test, usage: "test [go test flags] [packages]  with -short, fail tests over 100ms or packages over 2s"},
+	"vet":      {run: vet, usage: "vet [go vet flags] [packages]  standard and custom analyzers, and gofmt"},
 }
 
-var order = []string{"build", "test", "vet", "fix", "contract", "review", "hooks", "hook"}
+var order = []string{"build", "test", "vet", "fix", "contract", "review", "commits", "push", "hooks", "hook"}
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -102,15 +105,64 @@ func vet(args []string) error {
 	if err := goCmd(goArgs("vet", nil, args, defaultPackages)...); err != nil {
 		return err
 	}
-	return goCmd(goArgs("vet", []string{"-vettool=" + tool}, args, defaultPackages)...)
+	if err := goCmd(goArgs("vet", []string{"-vettool=" + tool}, args, defaultPackages)...); err != nil {
+		return err
+	}
+	return gofmtCheck()
 }
 
-func fix(args []string) error {
-	tool, err := analyzer()
+func goFiles() ([]string, error) {
+	var files []string
+	err := filepath.WalkDir("code", func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && d.Name() == "testdata":
+			return filepath.SkipDir
+		case !d.IsDir() && strings.HasSuffix(path, ".go"):
+			files = append(files, path)
+		}
+		return nil
+	})
+	return files, err
+}
+
+func gofmtCheck() error {
+	files, err := goFiles()
 	if err != nil {
 		return err
 	}
-	return goCmd(goArgs("fix", []string{"-fixtool=" + tool}, args, defaultPackages)...)
+	out, err := exec.Command("gofmt", append([]string{"-l"}, files...)...).Output()
+	if err != nil {
+		return errors.Wrap(err, "gofmt")
+	}
+	if files := strings.Fields(string(out)); len(files) != 0 {
+		return errors.Newf("not gofmt-formatted; run god fix:\n  %s", strings.Join(files, "\n  "))
+	}
+	return nil
+}
+
+func fix(args []string) error {
+	if err := buildTool("deadfix", nil); err != nil {
+		return err
+	}
+	packages := goArgs("", nil, args, defaultPackages)[1:]
+	for range 5 {
+		fmt.Fprintln(os.Stderr, "+", toolPath("deadfix"), "-fix", strings.Join(packages, " "))
+		out, err := exec.Command(toolPath("deadfix"), append([]string{"-fix"}, packages...)...).CombinedOutput()
+		os.Stderr.Write(out)
+		if err != nil {
+			return errors.Wrap(err, "deadfix")
+		}
+		if !strings.Contains(string(out), "Re-run") {
+			break
+		}
+	}
+	files, err := goFiles()
+	if err != nil {
+		return err
+	}
+	return execCmd("gofmt", append([]string{"-l", "-w"}, files...)...)
 }
 
 // ! Run the built binary, not go run, which reports every failure as exit status 1.
@@ -143,12 +195,24 @@ func analyzer() (string, error) {
 func goArgs(command string, defaults, args, fallback []string) []string {
 	out := append([]string{command}, defaults...)
 	out = append(out, args...)
+	value := false
 	for _, arg := range args {
-		if isPackage(arg) {
+		switch {
+		case value:
+			value = false
+		case strings.HasPrefix(arg, "-"):
+			value = takesValue(arg)
+		case isPackage(arg):
 			return out
 		}
 	}
 	return append(out, fallback...)
+}
+
+var valueFlags = map[string]bool{"C": true, "asmflags": true, "bench": true, "benchtime": true, "blockprofile": true, "count": true, "covermode": true, "coverpkg": true, "coverprofile": true, "cpu": true, "cpuprofile": true, "exec": true, "fixtool": true, "fuzz": true, "fuzztime": true, "gccgoflags": true, "gcflags": true, "ldflags": true, "list": true, "memprofile": true, "mod": true, "modfile": true, "mutexprofile": true, "o": true, "outputdir": true, "overlay": true, "p": true, "parallel": true, "pgo": true, "pkgdir": true, "run": true, "shuffle": true, "skip": true, "tags": true, "timeout": true, "toolexec": true, "trace": true, "vettool": true}
+
+func takesValue(arg string) bool {
+	return valueFlags[strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")]
 }
 
 func isPackage(arg string) bool {
