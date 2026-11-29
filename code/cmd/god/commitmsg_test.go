@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -30,19 +31,25 @@ func TestCommitMessage(t *testing.T) {
 	})
 	t.Run("amend detection", func(t *testing.T) {
 		tests := []struct {
-			args   string
+			args   []string
 			name   string
 			sha    string
 			source string
 			want   bool
 		}{
-			{args: "git commit --amend --no-edit", name: "amend", sha: "HEAD", source: "commit", want: true},
-			{args: "git commit --amend -m reworded", name: "amend with message", source: "message", want: true},
-			{args: "git commit --amend -F msg.txt", name: "amend with file", source: "message", want: true},
-			{args: "git commit --amen --no-edit", name: "abbreviated amend", sha: "HEAD", source: "commit", want: true},
-			{args: "git commit -C HEAD", name: "reuse message", sha: "HEAD", source: "commit"},
-			{args: "git commit -c HEAD", name: "edit reused message", sha: "HEAD", source: "commit"},
-			{args: "git commit -m new", name: "new commit", source: "message"},
+			{args: []string{"git", "commit", "--amend", "--no-edit"}, name: "amend", sha: "HEAD", source: "commit", want: true},
+			{args: []string{"git", "commit", "--amend", "-m", "reworded"}, name: "amend with message", source: "message", want: true},
+			{args: []string{"git", "commit", "--amend", "-F", "msg.txt"}, name: "amend with file", source: "message", want: true},
+			{args: []string{"git", "commit", "--amen", "--no-edit"}, name: "abbreviated amend", sha: "HEAD", source: "commit", want: true},
+			{args: []string{"git", "commit", "-C", "HEAD"}, name: "reuse message", sha: "HEAD", source: "commit"},
+			{args: []string{"git", "commit", "-c", "HEAD"}, name: "edit reused message", sha: "HEAD", source: "commit"},
+			{args: []string{"git", "commit", "-m", "new"}, name: "new commit", source: "message"},
+			{args: []string{"git", "commit", "-m", "handle --amend"}, name: "amend inside a message", source: "message"},
+			{args: []string{"git", "commit", "-am", "--amend"}, name: "message after combined flags", source: "message"},
+			{args: []string{"git", "commit", "--message", "--amend"}, name: "long message flag", source: "message"},
+			{args: []string{"git", "commit", "--message=--amend"}, name: "inline long message", source: "message"},
+			{args: []string{"git", "commit", "--mess", "--amend"}, name: "abbreviated message flag", source: "message"},
+			{args: []string{"git", "commit", "-mfix", "--amend"}, name: "attached message then amend", source: "message", want: true},
 			{name: "unknown parent amend", sha: "HEAD", source: "commit", want: true},
 			{name: "unknown parent message", source: "message"},
 		}
@@ -50,6 +57,24 @@ func TestCommitMessage(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				if got := markAmend(tc.source, tc.sha, tc.args); got != tc.want {
 					t.Fatalf("markAmend(%q, %q, %q) = %v; want %v", tc.source, tc.sha, tc.args, got, tc.want)
+				}
+			})
+		}
+	})
+	t.Run("parent arguments", func(t *testing.T) {
+		tests := []struct {
+			name string
+			pid  int
+			want bool
+		}{
+			{name: "this process", pid: os.Getpid(), want: true},
+			{name: "no such process", pid: 1 << 30},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				args := processArgs(tc.pid)
+				if got := len(args) > 0 && strings.HasSuffix(args[0], os.Args[0][strings.LastIndex(os.Args[0], "/")+1:]); got != tc.want {
+					t.Fatalf("processArgs(%d) = %q; want own args %v", tc.pid, args, tc.want)
 				}
 			})
 		}

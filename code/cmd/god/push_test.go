@@ -1,9 +1,45 @@
 package main
 
 import (
+	"os/exec"
 	"reflect"
 	"testing"
 )
+
+func TestPushRemote(t *testing.T) {
+	t.Run("config", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("runs git")
+		}
+		tests := []struct {
+			config map[string]string
+			name   string
+			want   string
+		}{
+			{name: "origin fallback", want: "origin"},
+			{config: map[string]string{"branch.main.remote": "upstream"}, name: "branch remote", want: "upstream"},
+			{config: map[string]string{"branch.main.remote": "upstream", "remote.pushDefault": "fork"}, name: "push default wins", want: "fork"},
+			{config: map[string]string{"branch.main.pushRemote": "mine", "remote.pushDefault": "fork"}, name: "branch push remote wins", want: "mine"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				gitRepo(t)(map[string]string{"README.md": "x\n"})
+				if out, err := exec.Command("git", "remote", "add", "origin", "https://example.com/x.git").CombinedOutput(); err != nil {
+					t.Fatalf("git remote: %v\n%s", err, out)
+				}
+				for key, value := range tc.config {
+					if out, err := exec.Command("git", "config", key, value).CombinedOutput(); err != nil {
+						t.Fatalf("git config: %v\n%s", err, out)
+					}
+				}
+				remote, _, err := pushTargets(nil)
+				if err != nil || remote != tc.want {
+					t.Fatalf("pushTargets() = %q, %v; want %q", remote, err, tc.want)
+				}
+			})
+		}
+	})
+}
 
 func TestPush(t *testing.T) {
 	t.Run("targets", func(t *testing.T) {

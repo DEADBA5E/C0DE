@@ -16,10 +16,11 @@ import (
 )
 
 const (
-	checklist    = "doc/review.md"
-	contractDir  = "contract/"
-	maxDiffBytes = 400 << 10
-	notesRef     = "refs/notes/god-review"
+	checklist       = "doc/review.md"
+	contractDir     = "contract/"
+	fetchedNotesRef = "refs/notes/god-review-remote"
+	maxDiffBytes    = 400 << 10
+	notesRef        = "refs/notes/god-review"
 )
 
 //go:embed review.md
@@ -64,7 +65,7 @@ func verify(n *note, contractChanged bool, approved *approval) error {
 	case len(n.blocking()) != 0:
 		return errors.Newf("review has %d blocking findings; fix them, commit, and run god review", len(n.blocking()))
 	case contractChanged && approved == nil:
-		return errors.New("contract/ changed and needs human approval; run god review approve")
+		return errors.New("contract/ or the trust files (.github/allowed_signers, .github/workflows) changed and need human approval; run god review approve")
 	}
 	return nil
 }
@@ -76,7 +77,9 @@ func treeOf(sha string) (string, error) {
 func readObjectNote(object string, v any) (bool, error) {
 	out, err := git("notes", "--ref="+notesRef, "show", object)
 	if err != nil {
-		return false, nil
+		if out, err = git("notes", "--ref="+fetchedNotesRef, "show", object); err != nil {
+			return false, nil
+		}
 	}
 	if err := json.Unmarshal([]byte(out), v); err != nil {
 		return false, errors.Wrapf(err, "parse note for %s", object)
@@ -106,12 +109,14 @@ func writeNote(n *note) error {
 	return writeObjectNote(n.Tree, n)
 }
 
+var protectedPaths = []string{".github/allowed_signers", ".github/workflows", "contract"}
+
 func contractTree(sha string) (string, error) {
-	tree, err := git("rev-parse", sha+":"+strings.TrimSuffix(contractDir, "/"))
+	listing, err := git(append([]string{"ls-tree", "-r", sha, "--"}, protectedPaths...)...)
 	if err != nil {
-		return emptyTree, nil
+		return "", err
 	}
-	return tree, nil
+	return gitInput("god protected\n"+listing+"\n", "hash-object", "-w", "--stdin")
 }
 
 type reviewOptions struct {
@@ -129,6 +134,8 @@ func reviewCmd(args []string) error {
 			return verifyCmd(args[1:])
 		case "show":
 			return showCmd(args[1:])
+		case "push":
+			return reviewPushCmd(args[1:])
 		}
 	}
 	flags := flag.NewFlagSet("review", flag.ContinueOnError)
@@ -404,7 +411,7 @@ func verifyCommit(sha, base string) error {
 	if n != nil && !covers(n.Base, base) {
 		return errors.Newf("commit %.12s: review covers %.12s..%.12s, not %.12s..; run god review -base %.12s", sha, n.Base, sha, base, base)
 	}
-	contractChanged, err := changed(base, sha, contractDir)
+	contractChanged, err := changed(base, sha, protectedPaths...)
 	if err != nil {
 		return err
 	}

@@ -109,10 +109,10 @@ func TestGate(t *testing.T) {
 		}{
 			{name: "unreviewed", verify: "code", want: "not reviewed"},
 			{name: "reviewed without contract change", review: "code", verify: "code"},
-			{name: "contract change needs approval", review: "contract", verify: "contract", want: "needs human approval"},
+			{name: "contract change needs approval", review: "contract", verify: "contract", want: "need human approval"},
 			{approve: "contract", name: "approved contract", review: "contract", verify: "contract"},
 			{approve: "contract", name: "approval carries to later commits", review: "later", verify: "later"},
-			{approve: "contract", name: "approval of other contents", review: "changed again", verify: "changed again", want: "needs human approval"},
+			{approve: "contract", name: "approval of other contents", review: "changed again", verify: "changed again", want: "need human approval"},
 			{approve: "contract", base: "contract", name: "review narrower than base", review: "later", verify: "later", want: "review covers"},
 			{base: "side", name: "explicit base uses merge base", review: "code", verify: "code"},
 			{approve: "contract", name: "unknown signer", review: "contract", signer: "other", verify: "contract", want: "not signed by an allowed signer"},
@@ -120,6 +120,9 @@ func TestGate(t *testing.T) {
 			{approve: "contract", forge: true, name: "signature for other contents", review: "changed again", verify: "changed again", want: "not signed by an allowed signer"},
 			{approve: "contract", bootstrap: true, name: "signers added with the first approval", review: "contract", verify: "contract"},
 			{approve: "contract", name: "base without signers", noSigners: true, review: "contract", verify: "contract", want: "GOD_BOOTSTRAP_SIGNERS"},
+			{name: "workflow change needs approval", review: "workflow", verify: "workflow", want: "need human approval"},
+			{approve: "workflow", name: "approved workflow change", review: "workflow", verify: "workflow"},
+			{name: "signer change needs approval", review: "signer only", verify: "signer only", want: "need human approval"},
 			{approve: "changed again", from: "contract", name: "approval from another base", review: "changed again", verify: "changed again", want: "from another base"},
 			{approve: "contract", base: "revoked", name: "signer revoked on the base branch", review: "contract", verify: "contract", want: "not signed by an allowed signer"},
 		}
@@ -144,6 +147,17 @@ func TestGate(t *testing.T) {
 				shas["later"] = commit(map[string]string{"main.go": "package main\n\nfunc main() { _ = 1 }\n"})
 				shas["changed again"] = commit(map[string]string{"contract/tests.txt": "a\nb\nc\n"})
 				shas["adds signer"] = commit(map[string]string{".github/allowed_signers": signers[".github/allowed_signers"] + "test@example.com namespaces=\"god-contract\" " + otherPublic + "\n", "contract/tests.txt": "a\nb\nc\nd\n"})
+				if out, err := exec.Command("git", "checkout", "-q", "-b", "workflow", shas["root"]).CombinedOutput(); err != nil {
+					t.Fatalf("git checkout: %v\n%s", err, out)
+				}
+				shas["workflow"] = commit(map[string]string{".github/workflows/gate.yml": "on: push\n"})
+				if out, err := exec.Command("git", "checkout", "-q", "-b", "signer-only", shas["root"]).CombinedOutput(); err != nil {
+					t.Fatalf("git checkout: %v\n%s", err, out)
+				}
+				shas["signer only"] = commit(map[string]string{".github/allowed_signers": signers[".github/allowed_signers"] + "other@example.com " + otherPublic + "\n"})
+				if out, err := exec.Command("git", "checkout", "-q", "main").CombinedOutput(); err != nil {
+					t.Fatalf("git checkout: %v\n%s", err, out)
+				}
 				if out, err := exec.Command("git", "branch", "side", shas["root"]).CombinedOutput(); err != nil {
 					t.Fatalf("git branch: %v\n%s", err, out)
 				}
@@ -280,12 +294,14 @@ func TestCommits(t *testing.T) {
 		tests := []struct {
 			messages []string
 			name     string
+			spaced   bool
 			want     string
 		}{
 			{messages: []string{"spec: add a check\n"}, name: "good"},
 			{messages: []string{"spec: add a check\n", "Fix things.\n"}, name: "one bad", want: "1 of the commits"},
 			{messages: []string{"errs: claim another area\n"}, name: "area from the commit's own files", want: "area \"errs\" is not changed"},
 			{messages: []string{"spec: change contract\n"}, name: "contract needs a trailer", want: "Contract: why"},
+			{messages: []string{"doc: add a spaced file\n"}, name: "path with spaces", spaced: true},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -301,8 +317,11 @@ func TestCommits(t *testing.T) {
 				}
 				for i, message := range tc.messages {
 					file := "code/spec/spec.go"
-					if strings.Contains(message, "contract") {
+					switch {
+					case strings.Contains(message, "contract"):
 						file = "contract/tests.txt"
+					case tc.spaced:
+						file = "doc/release notes.md"
 					}
 					if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 						t.Fatal(err)
@@ -320,6 +339,39 @@ func TestCommits(t *testing.T) {
 				err = commitsCmd([]string{"-base", base, "HEAD"})
 				if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 					t.Fatalf("commitsCmd = %v; want %q", err, tc.want)
+				}
+			})
+		}
+	})
+}
+
+func TestNotes(t *testing.T) {
+	t.Run("lookup", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("runs git")
+		}
+		tests := []struct {
+			name string
+			ref  string
+			want bool
+		}{
+			{name: "own reviews", ref: notesRef, want: true},
+			{name: "fetched reviews", ref: fetchedNotesRef, want: true},
+			{name: "other notes", ref: "refs/notes/commits"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				sha := gitRepo(t)(map[string]string{"README.md": "x\n"})
+				tree, err := treeOf(sha)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if out, err := exec.Command("git", "notes", "--ref="+tc.ref, "add", "-m", `{"reviewed":true}`, tree).CombinedOutput(); err != nil {
+					t.Fatalf("git notes: %v\n%s", err, out)
+				}
+				n, err := readNote(tree)
+				if err != nil || (n != nil && n.Reviewed) != tc.want {
+					t.Fatalf("readNote = %+v, %v; want reviewed %v", n, err, tc.want)
 				}
 			})
 		}

@@ -41,12 +41,19 @@ func run(pass *analysis.Pass) (any, error) {
 		if ast.IsGenerated(file) {
 			continue
 		}
+		exempt := exemptLines(pass, file)
 		for _, decl := range file.Decls {
-			if gen, ok := decl.(*ast.GenDecl); ok {
+			if gen, ok := decl.(*ast.GenDecl); ok && !exempt(gen) {
 				checkBlock(pass, gen)
 			}
 		}
 		ast.Inspect(file, func(n ast.Node) bool {
+			if n != nil && exempt(n) {
+				switch n.(type) {
+				case *ast.StructType, *ast.InterfaceType, *ast.CompositeLit:
+					return true
+				}
+			}
 			switch n := n.(type) {
 			case *ast.StructType:
 				checkStruct(pass, n, unkeyed, positional[names[n]])
@@ -59,6 +66,62 @@ func run(pass *analysis.Pass) (any, error) {
 		})
 	}
 	return nil, nil
+}
+
+const exemption = "// ! unsorted"
+
+func exemptLines(pass *analysis.Pass, file *ast.File) func(ast.Node) bool {
+	lines := map[int]bool{}
+	for _, group := range file.Comments {
+		for _, c := range group.List {
+			if strings.HasPrefix(c.Text, exemption) {
+				lines[pass.Fset.Position(c.Slash).Line] = true
+			}
+		}
+	}
+	return func(n ast.Node) bool {
+		line := pass.Fset.Position(n.Pos()).Line
+		return lines[line] || lines[line-1]
+	}
+}
+
+func multiline(pass *analysis.Pass, lit *ast.CompositeLit) bool {
+	last := -1
+	for _, elt := range lit.Elts {
+		line := pass.Fset.Position(elt.Pos()).Line
+		if line == last {
+			return false
+		}
+		last = pass.Fset.Position(elt.End()).Line
+	}
+	return pass.Fset.Position(lit.Rbrace).Line > last
+}
+
+func lineEnd(pass *analysis.Pass, end token.Pos) token.Pos {
+	tf := pass.Fset.File(end)
+	src, err := pass.ReadFile(tf.Name())
+	if err != nil {
+		return end
+	}
+	i := tf.Offset(end)
+	skip := func() {
+		for i < len(src) && (src[i] == ' ' || src[i] == '\t') {
+			i++
+		}
+	}
+	skip()
+	if i < len(src) && src[i] == ',' {
+		i++
+		end = tf.Pos(i)
+	}
+	skip()
+	if i+1 < len(src) && src[i] == '/' && src[i+1] == '/' {
+		for i < len(src) && src[i] != '\n' {
+			i++
+		}
+		end = tf.Pos(i)
+	}
+	return end
 }
 
 func structNames(pass *analysis.Pass) map[*ast.StructType]string {
@@ -286,6 +349,7 @@ func checkLiteral(pass *analysis.Pass, lit *ast.CompositeLit) {
 	}
 	var items []item
 	var values []constant.Value
+	lines := multiline(pass, lit)
 	for _, elt := range lit.Elts {
 		kv, ok := elt.(*ast.KeyValueExpr)
 		if !ok {
@@ -306,7 +370,11 @@ func checkLiteral(pass *analysis.Pass, lit *ast.CompositeLit) {
 			values = append(values, value)
 			key = value.ExactString()
 		}
-		items = append(items, item{end: elt.End(), key: key, start: elt.Pos(), text: span(elt.Pos(), elt.End())})
+		end := elt.End()
+		if lines {
+			end = lineEnd(pass, end)
+		}
+		items = append(items, item{end: end, key: key, start: elt.Pos(), text: span(elt.Pos(), end)})
 	}
 	if values != nil {
 		order := make([]int, len(values))

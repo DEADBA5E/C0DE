@@ -143,6 +143,9 @@ func remoteSign(host, key, agent, payload string) (string, error) {
 		socket = remotePath(agent)
 	}
 	script := `f=$(mktemp) && printf '%s\n' ` + shellQuote(key) + ` > "$f" && SSH_AUTH_SOCK=` + socket + ` ssh-keygen -Y sign -q -f "$f" -n ` + approvalNamespace + `; s=$?; rm -f "$f"; exit $s`
+	if out, err := exec.Command("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, "true").CombinedOutput(); err != nil {
+		return "", errors.Newf("cannot reach %s to sign there, so no prompt was shown: %s", host, strings.TrimSpace(string(out)))
+	}
 	fmt.Fprintf(os.Stderr, "god: signing on %s; confirm the prompt there\n", host)
 	cmd := exec.Command("ssh", host, script)
 	cmd.Stdin = strings.NewReader(payload)
@@ -224,12 +227,12 @@ func approveCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	diff, err := git("diff", base, sha, "--", contractDir)
+	diff, err := git(append([]string{"diff", base, sha, "--"}, protectedPaths...)...)
 	if err != nil {
 		return err
 	}
 	if diff == "" {
-		return errors.Newf("no contract changes between %.12s and %.12s", base, sha)
+		return errors.Newf("no changes to contract/ or the trust files between %.12s and %.12s", base, sha)
 	}
 	fmt.Println(diff)
 	if ok, asked := confirm("Approve these contract changes? [y/N] "); asked && !ok {
@@ -248,8 +251,8 @@ func approveCmd(args []string) error {
 		return err
 	}
 	a := approval{At: time.Now().UTC().Truncate(time.Second), By: by, Commit: sha, Contract: tree, From: from}
-	fmt.Fprintf(os.Stderr, "god: approving contract/ %.12s, changed from %.12s, at commit %.12s as %s\n", tree, from, sha, by)
-	fmt.Fprintln(os.Stderr, "god: signing the approval; confirm with Touch ID or your SSH key")
+	fmt.Fprintf(os.Stderr, "god: approving contract/ and trust files %.12s, changed from %.12s, at commit %.12s as %s\n", tree, from, sha, by)
+	fmt.Fprintf(os.Stderr, "god: signing this statement; confirm with Touch ID or your SSH key:\n%s", a.payload())
 	if a.Signature, err = sign(a); err != nil {
 		return err
 	}

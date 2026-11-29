@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -72,9 +74,9 @@ func pushTargets(args []string) (string, []string, error) {
 	if len(positional) > 0 {
 		return positional[0], revs, nil
 	}
-	branch, err := git("symbolic-ref", "--short", "HEAD")
-	if err == nil {
-		if remote, err := git("config", "branch."+branch+".remote"); err == nil && remote != "" {
+	branch, _ := git("symbolic-ref", "--short", "HEAD")
+	for _, key := range []string{"branch." + branch + ".pushRemote", "remote.pushDefault", "branch." + branch + ".remote"} {
+		if remote, err := git("config", key); err == nil && remote != "" {
 			return remote, revs, nil
 		}
 	}
@@ -84,10 +86,52 @@ func pushTargets(args []string) (string, []string, error) {
 	return "origin", revs, nil
 }
 
+var runID = regexp.MustCompile(`/runs/(\d+)`)
+
+func reviewPushCmd(args []string) error {
+	remote, _, err := pushTargets(args)
+	if err != nil {
+		return err
+	}
+	if _, err := pushNotes(remote); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "god: reviews pushed to %s\n", remote)
+	return rerunGate()
+}
+
+func rerunGate() error {
+	out, err := exec.Command("gh", "pr", "checks", "--json", "name,state,link").Output()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "god: re-run the pull request's gate check to pick up the new reviews")
+		return nil
+	}
+	var checks []struct {
+		Link  string `json:"link"`
+		Name  string `json:"name"`
+		State string `json:"state"`
+	}
+	if err := json.Unmarshal(out, &checks); err != nil {
+		return errors.Wrap(err, "parse gh pr checks")
+	}
+	for _, check := range checks {
+		match := runID.FindStringSubmatch(check.Link)
+		if check.Name != "gate" || check.State != "FAILURE" || match == nil {
+			continue
+		}
+		fmt.Fprintln(os.Stderr, "+ gh run rerun", match[1], "--failed")
+		if out, err := exec.Command("gh", "run", "rerun", match[1], "--failed").CombinedOutput(); err != nil {
+			return errors.Newf("rerun gate: %s", strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+	return nil
+}
+
 func pushNotes(remote string) (string, error) {
 	refspec := notesRef + ":" + notesRef
 	if _, err := git("push", "--no-verify", remote, refspec); err != nil {
-		merged := notesRef + "-remote"
+		merged := fetchedNotesRef
 		if _, err := git("fetch", remote, "+"+notesRef+":"+merged); err != nil {
 			return "", errors.Wrap(err, "push reviews")
 		}
