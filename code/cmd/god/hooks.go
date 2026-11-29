@@ -138,18 +138,12 @@ func prePush(remote string, stdin io.Reader) error {
 		return err
 	}
 	for _, p := range pushes {
-		opts := reviewOptions{}
-		if strings.Trim(p.remoteSHA, "0") != "" {
-			if base, err := git("merge-base", p.remoteSHA, p.localSHA); err == nil && base != p.localSHA {
-				opts.base = base
-			}
-		}
-		_, n, err := review(p.localSHA, opts)
+		_, n, err := review(p.localSHA, reviewOptions{})
 		if err != nil {
 			return err
 		}
 		printReview(os.Stderr, n)
-		if err := verifyCommit(p.localSHA, opts.base); err != nil {
+		if err := verifyCommit(p.localSHA, ""); err != nil {
 			return err
 		}
 	}

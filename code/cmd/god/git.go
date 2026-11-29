@@ -34,7 +34,7 @@ func resolve(rev string) (string, error) {
 }
 
 func defaultBase(sha string) (string, error) {
-	for _, candidate := range []string{"@{upstream}", "origin/HEAD", "origin/main", "main"} {
+	for _, candidate := range []string{"origin/HEAD", "origin/main", "main"} {
 		ref, err := resolve(candidate)
 		if err != nil {
 			continue

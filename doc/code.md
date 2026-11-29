@@ -10,7 +10,7 @@ The agents need fast and deterministic feedback and validation about the code th
 - `go test -short` after small harness turns
 - `go test` before commit and push
 
-`god hook` runs these: Claude Code runs `god vet` after edits and `fix`, `vet`, `test -short` and `contract check` before stopping (`.claude/settings.json`). Git runs the same checks on commit, and on push runs `go test`, then requires an agent review (`god review`) of each pushed tree against [review.md](review.md). Reviews are git notes on the tree in `refs/notes/god-review`, pushed alongside the branch. A change to `contract/` also needs a human `god review approve`.
+`god hook` runs these: Claude Code runs `god vet` after edits and `fix`, `vet`, `test -short` and `contract check` before stopping (`.claude/settings.json`). Git runs the same checks on commit, and on push runs `go test`, then requires an agent review (`god review`) of each pushed tree against [review.md](review.md). Reviews are git notes on the tree in `refs/notes/god-review`, pushed alongside the branch. A change to `contract/` also needs a human `god review approve`, which covers the approved contents across later commits. CI (`.github/workflows/check.yml`) repeats vet, the contract check and short tests on every pull request, and fails unless the head commit has a passing review and any needed approval. Notes can be written by anyone with push access, so these gates catch mistakes and skipped steps, not a determined bypass.
 
 ## Humans
 

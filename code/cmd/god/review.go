@@ -37,8 +37,9 @@ type finding struct {
 }
 
 type approval struct {
-	By string    `json:"by"`
-	At time.Time `json:"at"`
+	By     string    `json:"by"`
+	At     time.Time `json:"at"`
+	Commit string    `json:"commit"`
 }
 
 type note struct {
@@ -51,7 +52,6 @@ type note struct {
 	Summary  string    `json:"summary,omitempty"`
 	Findings []finding `json:"findings"`
 	Reviewed bool      `json:"reviewed"`
-	Contract *approval `json:"contract_approval,omitempty"`
 }
 
 func (n *note) blocking() []finding {
@@ -64,13 +64,13 @@ func (n *note) blocking() []finding {
 	return out
 }
 
-func verify(n *note, contractChanged bool) error {
+func verify(n *note, contractChanged bool, approved *approval) error {
 	switch {
 	case n == nil || !n.Reviewed:
 		return errors.New("not reviewed; run god review")
 	case len(n.blocking()) != 0:
 		return errors.Newf("review has %d blocking findings; fix them, commit, and run god review", len(n.blocking()))
-	case contractChanged && n.Contract == nil:
+	case contractChanged && approved == nil:
 		return errors.New("contract/ changed and needs human approval; run god review approve")
 	}
 	return nil
@@ -80,25 +80,58 @@ func treeOf(sha string) (string, error) {
 	return git("rev-parse", sha+"^{tree}")
 }
 
-func readNote(tree string) (*note, error) {
-	out, err := git("notes", "--ref="+notesRef, "show", tree)
+func readObjectNote(object string, v any) (bool, error) {
+	out, err := git("notes", "--ref="+notesRef, "show", object)
 	if err != nil {
-		return nil, nil
+		return false, nil
 	}
+	if err := json.Unmarshal([]byte(out), v); err != nil {
+		return false, errors.Wrapf(err, "parse note for %s", object)
+	}
+	return true, nil
+}
+
+func writeObjectNote(object string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = gitInput(string(data)+"\n", "notes", "--ref="+notesRef, "add", "-f", "-F", "-", object)
+	return err
+}
+
+func readNote(tree string) (*note, error) {
 	var n note
-	if err := json.Unmarshal([]byte(out), &n); err != nil {
-		return nil, errors.Wrapf(err, "parse review note for tree %s", tree)
+	ok, err := readObjectNote(tree, &n)
+	if !ok {
+		return nil, err
 	}
 	return &n, nil
 }
 
 func writeNote(n *note) error {
-	data, err := json.MarshalIndent(n, "", "  ")
+	return writeObjectNote(n.Tree, n)
+}
+
+func contractTree(sha string) (string, error) {
+	tree, err := git("rev-parse", sha+":"+strings.TrimSuffix(contractDir, "/"))
 	if err != nil {
-		return err
+		return emptyTree, nil
 	}
-	_, err = gitInput(string(data)+"\n", "notes", "--ref="+notesRef, "add", "-f", "-F", "-", n.Tree)
-	return err
+	return tree, nil
+}
+
+func readApproval(sha string) (*approval, error) {
+	tree, err := contractTree(sha)
+	if err != nil {
+		return nil, err
+	}
+	var a approval
+	ok, err := readObjectNote(tree, &a)
+	if !ok {
+		return nil, err
+	}
+	return &a, nil
 }
 
 type reviewOptions struct {
@@ -120,7 +153,7 @@ func reviewCmd(args []string) error {
 	}
 	flags := flag.NewFlagSet("review", flag.ContinueOnError)
 	var opts reviewOptions
-	flags.StringVar(&opts.base, "base", "", "base revision (default: merge base with upstream, origin/main or main)")
+	flags.StringVar(&opts.base, "base", "", "base revision (default: merge base with origin/HEAD, origin/main or main)")
 	flags.StringVar(&opts.model, "model", "", "reviewer model (default: the claude CLI default)")
 	flags.BoolVar(&opts.force, "force", false, "review again even if this tree has a review")
 	if err := flags.Parse(args); err != nil {
@@ -131,11 +164,7 @@ func reviewCmd(args []string) error {
 		return err
 	}
 	printReview(os.Stdout, n)
-	contractChanged, err := changed(n.Base, sha, contractDir)
-	if err != nil {
-		return err
-	}
-	return verify(n, contractChanged)
+	return verifyCommit(sha, n.Base)
 }
 
 func revArg(args []string) string {
@@ -172,9 +201,6 @@ func review(rev string, opts reviewOptions) (string, *note, error) {
 		return "", nil, err
 	}
 	n.Tree = tree
-	if covered {
-		n.Contract = existing.Contract
-	}
 	return sha, n, writeNote(n)
 }
 
@@ -184,7 +210,13 @@ func reviewBase(sha, base string) (string, error) {
 	}
 	resolved, err := resolve(base)
 	if err != nil {
+		if base == emptyTree {
+			return emptyTree, nil
+		}
 		return "", errors.Newf("unknown base %q", base)
+	}
+	if mergeBase, err := git("merge-base", resolved, sha); err == nil {
+		return mergeBase, nil
 	}
 	return resolved, nil
 }
@@ -319,9 +351,6 @@ func printReview(w io.Writer, n *note) {
 	for _, f := range n.Findings {
 		fmt.Fprintf(w, "\n%s %s:%d\n  %s\n", f.Severity, f.File, f.Line, f.Message)
 	}
-	if n.Contract != nil {
-		fmt.Fprintf(w, "\ncontract approved by %s at %s\n", n.Contract.By, n.Contract.At.Format(time.RFC3339))
-	}
 }
 
 func showCmd(args []string) error {
@@ -341,15 +370,25 @@ func showCmd(args []string) error {
 		return errors.Newf("no review for tree %.12s", tree)
 	}
 	printReview(os.Stdout, n)
+	a, err := readApproval(sha)
+	if err != nil || a == nil {
+		return err
+	}
+	fmt.Printf("\ncontract approved by %s at %s (commit %.12s)\n", a.By, a.At.Format(time.RFC3339), a.Commit)
 	return nil
 }
 
 func verifyCmd(args []string) error {
-	sha, err := resolve(revArg(args))
-	if err != nil {
-		return errors.Newf("unknown revision %q", revArg(args))
+	flags := flag.NewFlagSet("review verify", flag.ContinueOnError)
+	base := flags.String("base", "", "base revision (default: merge base with origin/HEAD, origin/main or main)")
+	if err := flags.Parse(args); err != nil {
+		return err
 	}
-	return verifyCommit(sha, "")
+	sha, err := resolve(revArg(flags.Args()))
+	if err != nil {
+		return errors.Newf("unknown revision %q", revArg(flags.Args()))
+	}
+	return verifyCommit(sha, *base)
 }
 
 func verifyCommit(sha, base string) error {
@@ -372,31 +411,33 @@ func verifyCommit(sha, base string) error {
 	if err != nil {
 		return err
 	}
-	return errors.Wrapf(verify(n, contractChanged), "commit %.12s", sha)
+	approved, err := readApproval(sha)
+	if err != nil {
+		return err
+	}
+	return errors.Wrapf(verify(n, contractChanged, approved), "commit %.12s", sha)
 }
 
 func approveCmd(args []string) error {
-	sha, err := resolve(revArg(args))
-	if err != nil {
-		return errors.Newf("unknown revision %q", revArg(args))
+	flags := flag.NewFlagSet("review approve", flag.ContinueOnError)
+	baseFlag := flags.String("base", "", "base revision (default: merge base with origin/HEAD, origin/main or main)")
+	if err := flags.Parse(args); err != nil {
+		return err
 	}
-	tree, err := treeOf(sha)
+	sha, err := resolve(revArg(flags.Args()))
+	if err != nil {
+		return errors.Newf("unknown revision %q", revArg(flags.Args()))
+	}
+	base, err := reviewBase(sha, *baseFlag)
 	if err != nil {
 		return err
 	}
-	n, err := readNote(tree)
-	if err != nil {
-		return err
-	}
-	if n == nil || !n.Reviewed {
-		return errors.New("run god review before approving its contract changes")
-	}
-	diff, err := git("diff", n.Base, sha, "--", contractDir)
+	diff, err := git("diff", base, sha, "--", contractDir)
 	if err != nil {
 		return err
 	}
 	if diff == "" {
-		return errors.Newf("no contract changes between %.12s and %.12s", n.Base, sha)
+		return errors.Newf("no contract changes between %.12s and %.12s", base, sha)
 	}
 	fmt.Println(diff)
 	ok, err := confirm("Approve these contract changes? [y/N] ")
@@ -406,10 +447,13 @@ func approveCmd(args []string) error {
 	if !ok {
 		return errors.New("not approved")
 	}
+	tree, err := contractTree(sha)
+	if err != nil {
+		return err
+	}
 	name, _ := git("config", "user.name")
 	email, _ := git("config", "user.email")
-	n.Contract = &approval{By: strings.TrimSpace(name + " <" + email + ">"), At: time.Now().UTC().Truncate(time.Second)}
-	return writeNote(n)
+	return writeObjectNote(tree, approval{By: strings.TrimSpace(name + " <" + email + ">"), At: time.Now().UTC().Truncate(time.Second), Commit: sha})
 }
 
 func confirm(question string) (bool, error) {

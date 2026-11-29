@@ -36,6 +36,16 @@ dead/code/cmd/god
       generate
       missing
       unknown
+  TestGate
+    verify [slow]
+      approval carries to later commits
+      approval of other contents
+      approved contract
+      contract change needs approval
+      explicit base uses merge base
+      review narrower than base
+      reviewed without contract change
+      unreviewed
   TestGoArgs
     forwarding
       defaults
@@ -81,12 +91,12 @@ dead/code/cmd/god
       not json
     verify
       advice only
+      approval without review
       blocking
       contract approved
       contract unapproved
       missing
       pass
-      unreviewed approval only
   TestShort
     flags
       absent

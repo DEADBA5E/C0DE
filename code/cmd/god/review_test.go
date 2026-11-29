@@ -9,25 +9,25 @@ import (
 func TestReview(t *testing.T) {
 	t.Run("verify", func(t *testing.T) {
 		reviewed := &note{Reviewed: true}
-		approved := &note{Reviewed: true, Contract: &approval{By: "a"}}
 		blocked := &note{Reviewed: true, Findings: []finding{{Severity: "advice"}, {Severity: "blocking"}}}
 		tests := []struct {
 			name            string
 			note            *note
 			contractChanged bool
+			approved        *approval
 			want            string
 		}{
 			{name: "missing", want: "not reviewed"},
-			{name: "unreviewed approval only", note: &note{Contract: &approval{By: "a"}}, want: "not reviewed"},
+			{name: "approval without review", approved: &approval{By: "a"}, contractChanged: true, want: "not reviewed"},
 			{name: "pass", note: reviewed},
 			{name: "advice only", note: &note{Reviewed: true, Findings: []finding{{Severity: "advice"}}}},
 			{name: "blocking", note: blocked, want: "1 blocking"},
 			{name: "contract unapproved", note: reviewed, contractChanged: true, want: "needs human approval"},
-			{name: "contract approved", note: approved, contractChanged: true},
+			{name: "contract approved", note: reviewed, contractChanged: true, approved: &approval{By: "a"}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				err := verify(tc.note, tc.contractChanged)
+				err := verify(tc.note, tc.contractChanged, tc.approved)
 				if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 					t.Fatalf("verify = %v; want %q", err, tc.want)
 				}
