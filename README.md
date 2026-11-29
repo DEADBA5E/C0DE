@@ -1,4 +1,4 @@
-# DEAD
+# DEAD TOOLS
 
 Monorepo for Dead Guild experiments. See [doc/code.md](doc/code.md) for how the tooling works and why.
 
