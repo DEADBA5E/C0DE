@@ -1,0 +1,30 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "a003463fb1b71b4d6ff189927b2690fdc2cfc0d3",
+  "cost_usd": 1.0570104999999999,
+  "findings": [
+    {
+      "file": "code/sorted/sorted.go",
+      "line": 254,
+      "message": "Structs with field tags (and structs with positional literals) are still reported, but they can't be auto-fixed and there is no way to exempt them. So a struct whose field order matters (JSON output order, encoding/binary layout, atomic alignment) can never pass `god vet` without being reordered by hand. Consider skipping the report when the fix is unsafe, or allowing a `// !` exemption.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 178,
+      "message": "markAmend splits the parent process's argv on whitespace, so a new commit like `git commit -m \"cmd/god: handle --amend\"` is treated as an amend. Its title may then claim the previous commit's areas locally, and the gate's `god commits` rejects it later. Matching only arguments before `-m`/`-F` values, or checking the argv elements themselves, would avoid this.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 280,
+      "message": "`git diff-tree --name-only` output is split with strings.Fields. Paths with spaces are broken into pieces, and git also quotes non-ASCII paths, so the gate can compute wrong areas and fail valid commit messages. Using `-z` and splitting on NUL would fix this.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change signs contract approvals with SSH keys checked against the base's allowed_signers, adds a gate that runs a god built from the base, and adds the sorted analyzer, god push and god commits. The signing and gate design holds up: base signers are used, payloads bind contents and base, and the change's code never runs.",
+  "tree": "e03440434f1e52787e78caba1c72cdde83793941",
+  "version": 1
+}
