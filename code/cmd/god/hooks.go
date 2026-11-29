@@ -40,6 +40,16 @@ func hooksCmd(args []string) error {
 	if _, err := git("-C", root, "config", "core.hooksPath", hooksDir); err != nil {
 		return err
 	}
+	refspec := "+" + notesRef + ":" + fetchedNotesRef
+	if remote, err := git("-C", root, "remote"); err == nil && strings.Contains("\n"+remote+"\n", "\norigin\n") {
+		fetches, _ := git("-C", root, "config", "--get-all", "remote.origin.fetch")
+		if !strings.Contains(fetches, refspec) {
+			if _, err := git("-C", root, "config", "--add", "remote.origin.fetch", refspec); err != nil {
+				return err
+			}
+		}
+		fmt.Println("git fetch now also fetches reviews into", fetchedNotesRef)
+	}
 	fmt.Printf("git hooks installed: %s (%s)\n", hooksDir, strings.Join(gitHooks, ", "))
 	return nil
 }

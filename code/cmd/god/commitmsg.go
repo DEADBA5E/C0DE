@@ -4,10 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -163,21 +161,45 @@ func amendMarker() (string, error) {
 	return git("rev-parse", "--git-path", "GOD_AMEND")
 }
 
-func parentArgs() string {
-	out, err := exec.Command("ps", "-o", "args=", "-p", strconv.Itoa(os.Getppid())).Output()
-	if err != nil {
-		return ""
+var commitValueFlags = map[string]bool{"--author": true, "--cleanup": true, "--date": true, "--file": true, "--fixup": true, "--message": true, "--pathspec-from-file": true, "--reedit-message": true, "--reuse-message": true, "--squash": true, "--template": true, "--trailer": true}
+
+func valueFlag(name string) bool {
+	if commitValueFlags[name] {
+		return true
 	}
-	return string(out)
+	matches := 0
+	for flag := range commitValueFlags {
+		if len(name) >= len("--am") && strings.HasPrefix(flag, name) {
+			matches++
+		}
+	}
+	return matches == 1
 }
 
-func markAmend(source, sha, args string) bool {
-	if args == "" {
+func markAmend(source, sha string, args []string) bool {
+	if args == nil {
 		return source == "commit" && sha == "HEAD"
 	}
-	return slices.ContainsFunc(strings.Fields(args), func(arg string) bool {
-		return len(arg) >= len("--am") && strings.HasPrefix("--amend", arg)
-	})
+	value := false
+	for _, arg := range args[min(len(args), 2):] {
+		switch {
+		case value:
+			value = false
+		case arg == "--":
+			return false
+		case strings.HasPrefix(arg, "--"):
+			name, _, inline := strings.Cut(arg, "=")
+			if len(name) >= len("--am") && strings.HasPrefix("--amend", name) {
+				return true
+			}
+			value = !inline && valueFlag(name)
+		case strings.HasPrefix(arg, "-") && len(arg) > 1:
+			if i := strings.IndexAny(arg[1:], "CFcmt"); i >= 0 {
+				value = i == len(arg)-2
+			}
+		}
+	}
+	return false
 }
 
 func amend(message string) (bool, error) {
@@ -228,7 +250,7 @@ func prepareCommitMsg(file, source, sha string) error {
 	if err := os.Remove(marker); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	if markAmend(source, sha, parentArgs()) {
+	if markAmend(source, sha, processArgs(os.Getppid())) {
 		return os.WriteFile(marker, nil, 0o644)
 	}
 	if source != "" {
@@ -273,11 +295,11 @@ func commitsCmd(args []string) error {
 		if err != nil {
 			return err
 		}
-		files, err := git("diff-tree", "--root", "--no-commit-id", "--name-only", "--no-renames", "-r", commit)
+		files, err := git("diff-tree", "-z", "--root", "--no-commit-id", "--name-only", "--no-renames", "-r", commit)
 		if err != nil {
 			return err
 		}
-		if err := checkMessage(message, strings.Fields(files)); err != nil {
+		if err := checkMessage(message, strings.FieldsFunc(files, func(r rune) bool { return r == 0 })); err != nil {
 			title, _, _ := strings.Cut(message, "\n")
 			failed = append(failed, fmt.Sprintf("%.12s %s\n%v", commit, title, err))
 		}

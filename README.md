@@ -36,6 +36,7 @@ god review                 # agent review of HEAD, stored in git notes; pre-push
 god review approve         # sign approval of contract/ changes; pre-push requires it when they change
 god review show            # print the review of HEAD
 god push                   # push reviews, then the branch; use instead of git push
+god review push            # push reviews made after the branch, and rerun a failed gate
 god commits                # check every commit message since main
 god                        # list commands
 ```

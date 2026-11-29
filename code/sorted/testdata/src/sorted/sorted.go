@@ -74,3 +74,19 @@ func local() {
 		x int
 	}{}
 }
+
+var commented = map[string]int{
+	"b": 2, // ! second // want `keyed literal elements must be sorted by key`
+	"a": 1,
+}
+
+// ! unsorted: wire order matters
+type Wire struct {
+	z int
+	a int
+}
+
+var wire = Good{ // ! unsorted: kept as written
+	beta:  1,
+	alpha: "a",
+}

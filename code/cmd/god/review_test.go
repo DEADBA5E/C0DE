@@ -22,7 +22,7 @@ func TestReview(t *testing.T) {
 			{name: "pass", note: reviewed},
 			{name: "advice only", note: &note{Findings: []finding{{Severity: "advice"}}, Reviewed: true}},
 			{name: "blocking", note: blocked, want: "1 blocking"},
-			{contractChanged: true, name: "contract unapproved", note: reviewed, want: "needs human approval"},
+			{contractChanged: true, name: "contract unapproved", note: reviewed, want: "need human approval"},
 			{approved: &approval{By: "a"}, contractChanged: true, name: "contract approved", note: reviewed},
 		}
 		for _, tc := range tests {

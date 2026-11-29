@@ -10,10 +10,16 @@ dead/code/cmd/god
   TestCommitMessage
     amend detection
       abbreviated amend
+      abbreviated message flag
       amend
+      amend inside a message
       amend with file
       amend with message
+      attached message then amend
       edit reused message
+      inline long message
+      long message flag
+      message after combined flags
       new commit
       reuse message
       unknown parent amend
@@ -45,12 +51,16 @@ dead/code/cmd/god
       two areas
       unchanged area
       uppercase
+    parent arguments
+      no such process
+      this process
   TestCommits
     range [slow]
       area from the commit's own files
       contract needs a trailer
       good
       one bad
+      path with spaces
   TestContractCmd
     arguments
       check with flags
@@ -63,6 +73,7 @@ dead/code/cmd/god
       approval from another base
       approval of other contents
       approved contract
+      approved workflow change
       base without signers
       change adds its own signer
       contract change needs approval
@@ -70,10 +81,12 @@ dead/code/cmd/god
       review narrower than base
       reviewed without contract change
       signature for other contents
+      signer change needs approval
       signer revoked on the base branch
       signers added with the first approval
       unknown signer
       unreviewed
+      workflow change needs approval
   TestGoArgs
     forwarding
       analyzer bool flag
@@ -122,6 +135,11 @@ dead/code/cmd/god
       staged only
       unstaged change
       untracked
+  TestNotes
+    lookup [slow]
+      fetched reviews
+      other notes
+      own reviews
   TestPush
     targets
       branch
@@ -130,6 +148,12 @@ dead/code/cmd/god
       flag value
       refspecs
       remote only
+  TestPushRemote
+    config [slow]
+      branch push remote wins
+      branch remote
+      origin fallback
+      push default wins
   TestReview
     coverage
       narrower than whole history
