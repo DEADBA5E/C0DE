@@ -2,6 +2,8 @@ package ui
 
 import (
 	"context"
+	"reflect"
+	"strconv"
 	"testing"
 
 	"dead/db"
@@ -55,6 +57,25 @@ func TestConfirmDelete(t *testing.T) {
 					t.Fatalf("asked = %t; want %t", asked, tc.wantAsked)
 				case len(left) != tc.wantLeft:
 					t.Fatalf("tasks left = %d; want %d", len(left), tc.wantLeft)
+				}
+			})
+		}
+	})
+}
+
+func TestToolInputs(t *testing.T) {
+	t.Run("title limit", func(t *testing.T) {
+		tests := []struct {
+			in   reflect.Type
+			name string
+		}{
+			{in: reflect.TypeFor[EditTaskIn](), name: "edit task"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				field, _ := tc.in.FieldByName("Title")
+				if got := field.Tag.Get("maxLength"); got != strconv.Itoa(tasks.MaxTitle) {
+					t.Fatalf("maxLength = %q; want %d", got, tasks.MaxTitle)
 				}
 			})
 		}

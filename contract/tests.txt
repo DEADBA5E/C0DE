@@ -354,6 +354,10 @@ dead/tasks_test
       update
       update empty title
       update missing
+  TestTitleLimit
+    schema tags
+      create
+      update
 dead/ui
   TestConfirmDelete
     answers
@@ -361,3 +365,6 @@ dead/ui
       dismissed
       keep
       missing
+  TestToolInputs
+    title limit
+      edit task
