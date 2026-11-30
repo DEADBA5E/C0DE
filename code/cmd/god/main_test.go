@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -65,6 +67,39 @@ func TestContractCmd(t *testing.T) {
 				}
 				if !tc.wantError && !reflect.DeepEqual(got, tc.want) {
 					t.Fatalf("commands = %q; want %q", got, tc.want)
+				}
+			})
+		}
+	})
+}
+
+func TestSourceFiles(t *testing.T) {
+	t.Run("kinds", func(t *testing.T) {
+		tests := []struct {
+			list func() ([]string, error)
+			name string
+			want []string
+		}{
+			{list: goFiles, name: "go skips gox output", want: []string{"main.go", "ui/ui.go"}},
+			{list: goxFiles, name: "gox templates", want: []string{"ui/page.gox"}},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Chdir(t.TempDir())
+				for _, name := range []string{"main.go", "ui/ui.go", "ui/page.gox", "ui/page.x.go", "ui/testdata/fixture.go", ".git/hook.go"} {
+					if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(name, nil, 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				got, err := tc.list()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(got, tc.want) {
+					t.Fatalf("files = %q; want %q", got, tc.want)
 				}
 			})
 		}

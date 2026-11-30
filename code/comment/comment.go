@@ -1,11 +1,11 @@
 package comment
 
 import (
-	"go/ast"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"dead/code/generated"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -21,7 +21,7 @@ var directive = regexp.MustCompile(`^//(line |extern |export |[a-z0-9]+:[a-z0-9]
 
 func run(pass *analysis.Pass) (any, error) {
 	for _, file := range pass.Files {
-		if ast.IsGenerated(file) {
+		if generated.File(file) {
 			continue
 		}
 		for _, group := range file.Comments {

@@ -13,6 +13,7 @@ import (
 
 	"dead/api"
 	"dead/db"
+	"dead/tasks"
 )
 
 func main() {
@@ -34,7 +35,7 @@ func run(addr, dsn string) error {
 	}
 	defer conn.Close()
 	mux := http.NewServeMux()
-	api.New(mux, db.New(conn))
+	api.New(mux, &tasks.Service{Queries: db.New(conn)})
 	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()

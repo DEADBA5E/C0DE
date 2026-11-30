@@ -1,0 +1,4 @@
+*.x.go linguist-generated
+db/db.go linguist-generated
+db/models.go linguist-generated
+db/queries.sql.go linguist-generated
