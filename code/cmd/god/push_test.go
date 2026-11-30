@@ -66,3 +66,47 @@ func TestPush(t *testing.T) {
 		}
 	})
 }
+
+func TestUpstream(t *testing.T) {
+	t.Run("args", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("runs git")
+		}
+		tests := []struct {
+			args   []string
+			config map[string]string
+			name   string
+			want   []string
+		}{
+			{name: "new branch", want: []string{"-u", "origin", "HEAD"}},
+			{args: []string{"fork"}, name: "new branch to a remote", want: []string{"-u", "fork", "HEAD"}},
+			{args: []string{"--force-with-lease"}, name: "new branch with a flag", want: []string{"-u", "--force-with-lease", "origin", "HEAD"}},
+			{config: map[string]string{"branch.main.merge": "refs/heads/main"}, name: "tracking branch"},
+			{config: map[string]string{"remote.pushDefault": "fork"}, name: "push default"},
+			{config: map[string]string{"branch.main.pushRemote": "fork"}, name: "branch push remote"},
+			{args: []string{"--all"}, name: "all branches", want: []string{"--all"}},
+			{args: []string{"--tags", "origin"}, name: "tags", want: []string{"--tags", "origin"}},
+			{args: []string{"--repo", "fork"}, name: "repo flag", want: []string{"--repo", "fork"}},
+			{args: []string{"--repo=fork"}, name: "repo flag with value", want: []string{"--repo=fork"}},
+			{args: []string{"origin", "feature"}, name: "explicit refspec", want: []string{"origin", "feature"}},
+			{args: []string{"origin", "--delete", "feature"}, name: "deletion", want: []string{"origin", "--delete", "feature"}},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				gitRepo(t)(map[string]string{"README.md": "x\n"})
+				for key, value := range tc.config {
+					if out, err := exec.Command("git", "config", key, value).CombinedOutput(); err != nil {
+						t.Fatalf("git config: %v\n%s", err, out)
+					}
+				}
+				remote := "origin"
+				if positional := pushArgs(tc.args); len(positional) > 0 {
+					remote = positional[0]
+				}
+				if got := withUpstream(tc.args, remote); !reflect.DeepEqual(got, tc.want) {
+					t.Fatalf("withUpstream(%q) = %q; want %q", tc.args, got, tc.want)
+				}
+			})
+		}
+	})
+}

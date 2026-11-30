@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -37,7 +36,7 @@ func run(addr, dsn, threadsDSN string) error {
 		return err
 	}
 	defer conn.Close()
-	threadsDB, err := sql.Open("sqlite", threadsDSN)
+	threadsDB, err := db.Connect(threadsDSN)
 	if err != nil {
 		return err
 	}

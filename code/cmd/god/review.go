@@ -130,6 +130,10 @@ func reviewCmd(args []string) error {
 		switch args[0] {
 		case "approve":
 			return approveCmd(args[1:])
+		case "diff":
+			return diffCmd(args[1:])
+		case "signer":
+			return signerCmd(args[1:])
 		case "verify":
 			return verifyCmd(args[1:])
 		case "show":

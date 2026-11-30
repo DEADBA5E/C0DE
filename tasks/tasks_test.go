@@ -2,6 +2,8 @@ package tasks_test
 
 import (
 	"context"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -80,6 +82,26 @@ func TestService(t *testing.T) {
 					t.Fatalf("title = %q; want %q", got.Title, tc.wantTitle)
 				case *changes != tc.wantChanges:
 					t.Fatalf("changes = %d; want %d", *changes, tc.wantChanges)
+				}
+			})
+		}
+	})
+}
+
+func TestTitleLimit(t *testing.T) {
+	t.Run("schema tags", func(t *testing.T) {
+		tests := []struct {
+			in   any
+			name string
+		}{
+			{in: tasks.CreateTaskIn{}, name: "create"},
+			{in: tasks.UpdateTaskIn{}, name: "update"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				field, _ := reflect.TypeOf(tc.in).FieldByName("Title")
+				if got := field.Tag.Get("maxLength"); got != strconv.Itoa(tasks.MaxTitle) {
+					t.Fatalf("maxLength = %q; want %d", got, tasks.MaxTitle)
 				}
 			})
 		}

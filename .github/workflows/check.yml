@@ -24,7 +24,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.work
-          cache-dependency-path: code/go.sum
+          cache-dependency-path: |
+            go.sum
+            go.work.sum
+            code/go.sum
       - name: Install god
         run: |
           go install tool
