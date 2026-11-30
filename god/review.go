@@ -171,9 +171,10 @@ func contractTree(sha string, paths []string) (string, error) {
 }
 
 type reviewOptions struct {
-	base  string
-	force bool
-	model string
+	base     string
+	force    bool
+	model    string
+	reviewer string
 }
 
 func reviewCmd(args []string) error {
@@ -196,7 +197,8 @@ func reviewCmd(args []string) error {
 	flags := flag.NewFlagSet("review", flag.ContinueOnError)
 	var opts reviewOptions
 	flags.StringVar(&opts.base, "base", "", "base revision (default: merge base with origin/HEAD, origin/main or main)")
-	flags.StringVar(&opts.model, "model", "", "reviewer model (default: the claude CLI default)")
+	flags.StringVar(&opts.reviewer, "reviewer", "", "review CLI: claude or codex (default: GOD_REVIEWER or claude)")
+	flags.StringVar(&opts.model, "model", "", "reviewer model (default: the selected CLI default)")
 	flags.BoolVar(&opts.force, "force", false, "review again even if this tree has a review")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -217,6 +219,17 @@ func revArg(args []string) string {
 }
 
 func review(rev string, opts reviewOptions) (string, *note, error) {
+	if opts.reviewer == "" {
+		opts.reviewer = os.Getenv("GOD_REVIEWER")
+	}
+	switch opts.reviewer {
+	case "":
+		opts.reviewer = "claude"
+	case "claude", "codex":
+	default:
+		return "", nil, errors.Newf("unknown reviewer %q (choose claude or codex)", opts.reviewer)
+	}
+
 	sha, err := resolve(rev)
 	if err != nil {
 		return "", nil, errors.Newf("unknown revision %q", rev)
@@ -238,7 +251,7 @@ func review(rev string, opts reviewOptions) (string, *note, error) {
 		fmt.Fprintf(os.Stderr, "god: tree %.12s already reviewed at commit %.12s\n", tree, existing.Commit)
 		return sha, existing, nil
 	}
-	n, err := runReviewer(sha, base, opts.model)
+	n, err := runReviewer(sha, base, opts.reviewer, opts.model)
 	if err != nil {
 		return "", nil, err
 	}
@@ -290,7 +303,7 @@ func covers(reviewed, base string) bool {
 	return err == nil
 }
 
-func runReviewer(sha, base, model string) (*note, error) {
+func runReviewer(sha, base, reviewer, model string) (*note, error) {
 	diff, err := git("diff", "--stat", "--patch", base, sha)
 	if err != nil {
 		return nil, err
@@ -313,11 +326,20 @@ func runReviewer(sha, base, model string) (*note, error) {
 	}
 	defer git("-C", root, "worktree", "remove", "--force", worktree)
 	args := []string{"-p", "--output-format", "json", "--json-schema", reviewSchema, "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--no-session-persistence", "--setting-sources", "user"}
+	outputPath := filepath.Join(dir, "review.json")
+	if reviewer == "codex" {
+		schemaPath := filepath.Join(dir, "schema.json")
+		if err := os.WriteFile(schemaPath, []byte(reviewSchema), 0600); err != nil {
+			return nil, err
+		}
+		args = []string{"exec", "--sandbox", "read-only", "--ephemeral", "--output-schema", schemaPath, "--output-last-message", outputPath}
+	}
+
 	if model != "" {
 		args = append(args, "--model", model)
 	}
-	fmt.Fprintf(os.Stderr, "god: reviewing %.12s against %.12s with claude\n", sha, base)
-	cmd := exec.Command("claude", args...)
+	fmt.Fprintf(os.Stderr, "god: reviewing %.12s against %.12s with %s\n", sha, base, reviewer)
+	cmd := exec.Command(reviewer, args...)
 	cmd.Dir = worktree
 	cmd.Env = append(os.Environ(), "GOD_REVIEW=1")
 	questions, source := defaultChecklist, "built into god"
@@ -332,9 +354,17 @@ func runReviewer(sha, base, model string) (*note, error) {
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, errors.Wrap(err, "claude reviewer")
+		return nil, errors.Wrapf(err, "%s reviewer", reviewer)
 	}
-	n, err := parseReviewer(out)
+	var n *note
+	if reviewer == "codex" {
+		out, err = os.ReadFile(outputPath)
+		if err == nil {
+			n, err = parseCodexReview(out, model)
+		}
+	} else {
+		n, err = parseReviewer(out)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -367,6 +397,20 @@ func prompt(sha, base, source, questions, messages, diff string) string {
 	b.WriteString(diff)
 	b.WriteString("\n```\n")
 	return b.String()
+}
+
+func parseCodexReview(out []byte, model string) (*note, error) {
+	var result struct {
+		Findings []finding `json:"findings"`
+		Summary  *string   `json:"summary"`
+	}
+	if err := json.Unmarshal(out, &result); err != nil {
+		return nil, errors.Wrap(err, "parse codex output")
+	}
+	if result.Summary == nil || result.Findings == nil {
+		return nil, errors.New("codex review missing summary or findings")
+	}
+	return &note{Findings: result.Findings, Reviewed: true, Reviewer: strings.TrimSpace("codex " + model), Summary: *result.Summary, Version: 1}, nil
 }
 
 func parseReviewer(out []byte) (*note, error) {
@@ -405,7 +449,11 @@ func parseReviewer(out []byte) (*note, error) {
 }
 
 func printReview(w io.Writer, n *note) {
-	fmt.Fprintf(w, "review %.12s (tree %.12s, base %.12s) by %s, $%.2f\n", n.Commit, n.Tree, n.Base, n.Reviewer, n.CostUSD)
+	fmt.Fprintf(w, "review %.12s (tree %.12s, base %.12s) by %s", n.Commit, n.Tree, n.Base, n.Reviewer)
+	if n.Reviewer != "codex" && !strings.HasPrefix(n.Reviewer, "codex ") {
+		fmt.Fprintf(w, ", $%.2f", n.CostUSD)
+	}
+	fmt.Fprintln(w)
 	if n.Summary != "" {
 		fmt.Fprintf(w, "\n%s\n", n.Summary)
 	}
