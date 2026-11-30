@@ -25,7 +25,7 @@ the code and why, not how the code changed; the diff already shows that.
 
   Contract: why contract/ changed (required when it changes)
 
-areas are changed package paths relative to code/ (such as spec or cmd/god), top-level directories (such as doc or contract), or all`
+areas are changed package paths, relative to their module when it is not at the root (such as spec or cmd/god), top-level directories (such as doc or contract), or all`
 	contractTrail = "Contract:"
 	maxBodyLine   = 72
 	maxTitle      = 72
@@ -36,13 +36,18 @@ func area(file string) string {
 	if i := strings.Index(dir+"/", "/testdata/"); i >= 0 {
 		dir = dir[:i]
 	}
-	switch {
-	case dir == ".":
+	if dir == "." {
 		return "all"
-	case dir == "code":
-		return "code"
-	case strings.HasPrefix(dir, "code/"):
-		return strings.TrimPrefix(dir, "code/")
+	}
+	nested := slices.DeleteFunc(slices.Clone(modules), func(module string) bool { return module == "." })
+	slices.SortFunc(nested, func(a, b string) int { return len(b) - len(a) })
+	for _, module := range nested {
+		if dir == module {
+			return module
+		}
+		if inside, ok := strings.CutPrefix(dir, module+"/"); ok {
+			return inside
+		}
 	}
 	return strings.SplitN(dir, "/", 2)[0]
 }

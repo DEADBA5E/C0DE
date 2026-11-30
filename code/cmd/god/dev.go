@@ -2,11 +2,12 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -27,17 +28,13 @@ var airRelease = release{
 	version: "v1.67.4",
 }
 
-type devOptions struct {
-	addr string
-	db   string
-}
-
 func devCmd(args []string) error {
-	flags := flag.NewFlagSet("dev", flag.ContinueOnError)
-	var opts devOptions
-	flags.StringVar(&opts.addr, "addr", "localhost:8080", "listen address")
-	flags.StringVar(&opts.db, "db", "tasks.db", "SQLite database path")
-	if err := flags.Parse(args); err != nil {
+	pkg, err := devCommand()
+	if err != nil {
+		return err
+	}
+	exclude, err := sourceModule(modules)
+	if err != nil {
 		return err
 	}
 	self, err := os.Executable()
@@ -50,24 +47,52 @@ func devCmd(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	cmd := exec.CommandContext(ctx, air, devArgs(self, opts)...)
+	cmd := exec.CommandContext(ctx, air, devArgs(self, pkg, exclude, args)...)
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.WaitDelay = 10 * time.Second
-	fmt.Fprintf(os.Stderr, "god: todo page on http://%s, API docs on http://%s/docs; rebuilding on changes\n", opts.addr, opts.addr)
+	fmt.Fprintf(os.Stderr, "god: running %s, rebuilding on changes\n", pkg)
 	if err := cmd.Run(); err != nil && ctx.Err() == nil {
 		return errors.Wrap(err, "air")
 	}
 	return nil
 }
 
-func devArgs(god string, opts devOptions) []string {
+func devCommand() (string, error) {
+	if info, err := os.Stat(filepath.Join("cmd", "server")); err == nil && info.IsDir() {
+		return "./cmd/server", nil
+	}
+	entries, err := os.ReadDir("cmd")
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	var commands []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			commands = append(commands, "./cmd/"+entry.Name())
+		}
+	}
+	if len(commands) != 1 {
+		return "", errors.Newf("god dev runs cmd/server, or the only command in cmd/; found %d commands", len(commands))
+	}
+	return commands[0], nil
+}
+
+func devArgs(god, pkg, exclude string, args []string) []string {
+	quoted := make([]string, len(args))
+	for i, arg := range args {
+		quoted[i] = shellQuote(arg)
+	}
+	excluded := "bin,testdata"
+	if exclude != "" {
+		excluded += "," + exclude
+	}
 	return []string{
-		"-build.cmd", "go build -o bin/dev/server ./cmd/server",
-		"-build.exclude_dir", "bin,code,testdata",
+		"-build.cmd", "go build -o bin/dev/app " + pkg,
+		"-build.exclude_dir", excluded,
 		"-build.exclude_regex", `_test\.go$`,
 		"-build.exclude_unchanged", "true",
-		"-build.full_bin", "exec bin/dev/server -addr " + shellQuote(opts.addr) + " -db " + shellQuote(opts.db),
+		"-build.full_bin", strings.TrimSpace("exec bin/dev/app " + strings.Join(quoted, " ")),
 		"-build.include_ext", "go,gox,sql,yaml",
 		"-build.pre_cmd", shellQuote(god) + " generate",
 		"-build.send_interrupt", "true",

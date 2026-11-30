@@ -18,23 +18,30 @@ var Analyzer = &analysis.Analyzer{
 }
 
 func run(pass *analysis.Pass) (any, error) {
+	reports, report := 0, pass.Report
+	pass.Report = func(d analysis.Diagnostic) {
+		reports++
+		report(d)
+	}
+	defer func() { pass.Report = report }()
 	guards := map[*ast.CallExpr]bool{}
-	for _, file := range pass.Files {
-		if !strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
-			continue
-		}
+	for _, file := range testFiles(pass) {
 		for _, decl := range file.Decls {
 			fn, sig := testFunction(pass, decl)
 			if fn == nil {
 				continue
 			}
+			before := reports
 			check(pass, fn.Body, sig.Params().At(0), 0, guards)
+			if reports != before {
+				continue
+			}
+			if _, err := testSpec(pass, fn, sig); err != nil {
+				pass.Reportf(err.pos, "%v", err)
+			}
 		}
 	}
-	for _, file := range pass.Files {
-		if !strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
-			continue
-		}
+	for _, file := range testFiles(pass) {
 		ast.Inspect(file, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok && isShort(pass, call) && !guards[call] {
 				pass.Reportf(call.Pos(), "spec: testing.Short is only allowed as the first statement of a Test or group: if testing.Short() { t.Skip(reason) }")
@@ -43,6 +50,16 @@ func run(pass *analysis.Pass) (any, error) {
 		})
 	}
 	return nil, nil
+}
+
+func testFiles(pass *analysis.Pass) []*ast.File {
+	var files []*ast.File
+	for _, file := range pass.Files {
+		if strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
+			files = append(files, file)
+		}
+	}
+	return files
 }
 
 func isShort(pass *analysis.Pass, call *ast.CallExpr) bool {

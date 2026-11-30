@@ -26,9 +26,9 @@ type command struct {
 var commands = map[string]command{
 	"commits":  {run: commitsCmd, usage: "commits [-base rev] [rev]  check every commit message since the base"},
 	"contract": {run: contractCmd, usage: "contract generate|check  write contract/, or diff it and exit 1 if stale"},
-	"dev":      {run: devCmd, usage: "dev [-addr localhost:8080] [-db tasks.db]  run the server (todo page and API), rebuilding it on changes (air)"},
+	"dev":      {run: devCmd, usage: "dev [program flags]  run cmd/server (or the only command in cmd/) with the flags, rebuilding it on changes (air)"},
 	"fix":      {run: fix, usage: "fix [analyzer flags] [packages]  apply custom suggested fixes, then gofmt"},
-	"generate": {run: generate, usage: "generate  regenerate gox templates and sqlc code"},
+	"generate": {run: generate, usage: "generate  run the code generators the repo uses (gox templates, sqlc)"},
 	"hook":     {run: hookCmd, usage: "hook <name> [args]  run a git, Claude Code or Codex hook"},
 	"hooks":    {run: hooksCmd, usage: "hooks install  point git at .githooks (commit-msg, pre-commit, pre-push, prepare-commit-msg)"},
 	"push":     {run: pushCmd, usage: "push [git push args]  push reviews, then git push (which runs the pre-push gate)"},

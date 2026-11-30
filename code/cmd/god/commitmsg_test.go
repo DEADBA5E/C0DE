@@ -8,6 +8,9 @@ import (
 )
 
 func TestCommitMessage(t *testing.T) {
+	saved := modules
+	t.Cleanup(func() { modules = saved })
+	modules = []string{".", "code", "tools/lint"}
 	t.Run("areas", func(t *testing.T) {
 		tests := []struct {
 			files []string
@@ -20,6 +23,8 @@ func TestCommitMessage(t *testing.T) {
 			{files: []string{"code/go.mod"}, name: "module root", want: []string{"code"}},
 			{files: []string{"doc/review.md", "contract/tests.txt"}, name: "top-level directory", want: []string{"contract", "doc"}},
 			{files: []string{"README.md"}, name: "root file", want: []string{"all"}},
+			{files: []string{"tools/lint/rules/rules.go"}, name: "deeper module", want: []string{"rules"}},
+			{files: []string{"tools/main.go"}, name: "outside nested modules", want: []string{"tools"}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

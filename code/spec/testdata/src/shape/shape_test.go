@@ -156,3 +156,33 @@ func TestConditionalCase(t *testing.T) {
 		}
 	})
 }
+
+type direction int
+
+func (d direction) String() string { return [...]string{"up", "down"}[d] }
+
+func TestRuntimeName(t *testing.T) {
+	t.Run("directions", func(t *testing.T) {
+		for _, d := range []direction{0, 1} {
+			t.Run(d.String(), func(t *testing.T) {}) // want "case name must resolve to a constant string"
+		}
+	})
+}
+
+func TestComputedTable(t *testing.T) {
+	t.Run("group", func(t *testing.T) {
+		for _, name := range names() {
+			t.Run(name, func(t *testing.T) {}) // want "computed tables are unsupported"
+		}
+	})
+}
+
+func names() []string { return []string{"a"} }
+
+func TestDuplicateCase(t *testing.T) {
+	t.Run("group", func(t *testing.T) { // want "duplicate or runtime-colliding name"
+		for _, name := range []string{"same", "same"} {
+			t.Run(name, func(t *testing.T) {})
+		}
+	})
+}

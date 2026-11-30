@@ -134,8 +134,10 @@ github.com/DEADBA5E/tools/code/cmd/god
       unknown parent amend
       unknown parent message
     areas
+      deeper module
       module root
       nested package
+      outside nested modules
       package
       root file
       testdata belongs to its package
@@ -178,7 +180,13 @@ github.com/DEADBA5E/tools/code/cmd/god
   TestDev
     air flags
       defaults
-      quoted paths
+      god source
+      program flags
+    command
+      ambiguous
+      none
+      only command
+      server
   TestExtract
     archives
       bare name

@@ -20,6 +20,9 @@ func gitRepo(t *testing.T) func(files map[string]string) string {
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Chdir(t.TempDir())
+	saved := modules
+	t.Cleanup(func() { modules = saved })
+	modules = []string{".", "code"}
 	run := func(args ...string) string {
 		out, err := exec.Command("git", args...).CombinedOutput()
 		if err != nil {

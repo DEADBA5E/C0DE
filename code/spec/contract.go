@@ -178,45 +178,16 @@ func contractTests(pass *analysis.Pass) ([]TestSpec, error) {
 		return nil, errors.Newf("invalid spec hierarchy:\n%s", strings.Join(diagnostics, "\n"))
 	}
 	var tests []TestSpec
-	for _, file := range pass.Files {
-		if !strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
-			continue
-		}
+	for _, file := range testFiles(pass) {
 		for _, decl := range file.Decls {
 			fn, sig := testFunction(pass, decl)
 			if fn == nil {
 				continue
 			}
-			test := TestSpec{Name: fn.Name.Name, Slow: shortGuard(pass, fn.Body, sig.Params().At(0)) != nil}
-			for _, group := range subtests(pass, fn.Body, sig.Params().At(0)) {
-				if group.conditional {
-					return nil, contractError(pass, group.call.Pos(), "conditional groups are unsupported")
-				}
-				name := constant.StringVal(pass.TypesInfo.Types[group.call.Args[0]].Value)
-				callback := group.call.Args[1].(*ast.FuncLit)
-				param := pass.TypesInfo.TypeOf(callback).(*types.Signature).Params().At(0)
-				entry := GroupSpec{Name: name, Slow: shortGuard(pass, callback.Body, param) != nil}
-				for _, child := range subtests(pass, callback.Body, param) {
-					names, err := caseNames(pass, callback.Body, child)
-					if err != nil {
-						return nil, err
-					}
-					entry.Cases = append(entry.Cases, names...)
-				}
-				if err := uniqueNames(entry.Cases); err != nil {
-					return nil, contractError(pass, group.call.Pos(), err.Error())
-				}
-				slices.Sort(entry.Cases)
-				test.Groups = append(test.Groups, entry)
+			test, err := testSpec(pass, fn, sig)
+			if err != nil {
+				return nil, errors.Newf("%s: %v", pass.Fset.Position(err.pos), err)
 			}
-			groupNames := make([]string, len(test.Groups))
-			for i, group := range test.Groups {
-				groupNames[i] = group.Name
-			}
-			if err := uniqueNames(groupNames); err != nil {
-				return nil, contractError(pass, fn.Pos(), err.Error())
-			}
-			slices.SortFunc(test.Groups, func(a, b GroupSpec) int { return strings.Compare(a.Name, b.Name) })
 			tests = append(tests, test)
 		}
 	}
@@ -224,8 +195,49 @@ func contractTests(pass *analysis.Pass) ([]TestSpec, error) {
 	return tests, nil
 }
 
-func contractError(pass *analysis.Pass, pos token.Pos, message string) error {
-	return errors.Newf("%s: spec contract: %s", pass.Fset.Position(pos), message)
+type specError struct {
+	message string
+	pos     token.Pos
+}
+
+func (e *specError) Error() string { return "spec: " + e.message }
+
+func testSpec(pass *analysis.Pass, fn *ast.FuncDecl, sig *types.Signature) (TestSpec, *specError) {
+	test := TestSpec{Name: fn.Name.Name, Slow: shortGuard(pass, fn.Body, sig.Params().At(0)) != nil}
+	for _, group := range subtests(pass, fn.Body, sig.Params().At(0)) {
+		if group.conditional {
+			return test, &specError{message: "conditional groups are unsupported", pos: group.call.Pos()}
+		}
+		value := pass.TypesInfo.Types[group.call.Args[0]].Value
+		callback, ok := group.call.Args[1].(*ast.FuncLit)
+		if len(group.call.Args) != 2 || value == nil || value.Kind() != constant.String || !ok {
+			return test, &specError{message: "groups need a constant name and an inline callback", pos: group.call.Pos()}
+		}
+		name := constant.StringVal(value)
+		param := pass.TypesInfo.TypeOf(callback).(*types.Signature).Params().At(0)
+		entry := GroupSpec{Name: name, Slow: shortGuard(pass, callback.Body, param) != nil}
+		for _, child := range subtests(pass, callback.Body, param) {
+			names, err := caseNames(pass, callback.Body, child)
+			if err != nil {
+				return test, err
+			}
+			entry.Cases = append(entry.Cases, names...)
+		}
+		if err := uniqueNames(entry.Cases); err != nil {
+			return test, &specError{message: err.Error(), pos: group.call.Pos()}
+		}
+		slices.Sort(entry.Cases)
+		test.Groups = append(test.Groups, entry)
+	}
+	groupNames := make([]string, len(test.Groups))
+	for i, group := range test.Groups {
+		groupNames[i] = group.Name
+	}
+	if err := uniqueNames(groupNames); err != nil {
+		return test, &specError{message: err.Error(), pos: fn.Pos()}
+	}
+	slices.SortFunc(test.Groups, func(a, b GroupSpec) int { return strings.Compare(a.Name, b.Name) })
+	return test, nil
 }
 
 func uniqueNames(names []string) error {
@@ -257,8 +269,10 @@ func uniqueNames(names []string) error {
 	return nil
 }
 
-func caseNames(pass *analysis.Pass, body *ast.BlockStmt, child subtest) ([]string, error) {
-	fail := func(message string) ([]string, error) { return nil, contractError(pass, child.call.Pos(), message) }
+func caseNames(pass *analysis.Pass, body *ast.BlockStmt, child subtest) ([]string, *specError) {
+	fail := func(message string) ([]string, *specError) {
+		return nil, &specError{message: message, pos: child.call.Pos()}
+	}
 	if child.conditional || len(child.loops) != 1 {
 		return fail("cases require one unconditional table loop")
 	}
