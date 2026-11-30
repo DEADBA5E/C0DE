@@ -53,7 +53,7 @@ func TestApprove(t *testing.T) {
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				commit := gitRepo(t)
-				base := commit(map[string]string{"contract/api.yaml": "a\n"})
+				base := commit(map[string]string{".github/allowed_signers": "test@example.com ssh-ed25519 AAAA\n", "contract/api.yaml": "a\n"})
 				sha := commit(map[string]string{".gitattributes": "contract/** -diff\n", "contract/api.yaml": "b\n"})
 				key, _ := testKey(t, "approver")
 				if out, err := exec.Command("git", "config", "god.approvalKey", key).CombinedOutput(); err != nil {
@@ -82,6 +82,44 @@ func TestApprove(t *testing.T) {
 					t.Fatalf("approve = %v, approval %v; want a signed approval", err, a)
 				case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr) || a != nil):
 					t.Fatalf("approve = %v, approval %v; want error %q and no approval", err, a, tc.wantErr)
+				}
+			})
+		}
+	})
+}
+
+func TestNoApproval(t *testing.T) {
+	t.Run("commands", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("runs git")
+		}
+		tests := []struct {
+			change  map[string]string
+			name    string
+			signers bool
+			want    string
+		}{
+			{change: map[string]string{"contract/api.yaml": "b\n"}, name: "approvals off", want: "approvals are off"},
+			{change: map[string]string{"contract/tests.txt": "a\nb\n"}, name: "added tests", signers: true, want: "only new tests"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				commit := gitRepo(t)
+				root := map[string]string{"contract/api.yaml": "a\n", "contract/tests.txt": "a\n"}
+				if tc.signers {
+					root[".github/allowed_signers"] = "test@example.com ssh-ed25519 AAAA\n"
+				}
+				base := commit(root)
+				commit(tc.change)
+				_, err := pendingApproval("HEAD", base)
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("pendingApproval = %v; want %q", err, tc.want)
+				}
+				if err := diffCmd([]string{"-base", base}); err != nil {
+					t.Fatalf("review diff = %v; want no error", err)
+				}
+				if err := approveCmd([]string{"-base", base}); err != nil {
+					t.Fatalf("review approve = %v; want no error", err)
 				}
 			})
 		}
@@ -117,6 +155,47 @@ func TestSigner(t *testing.T) {
 				}
 				if got := allowedPrincipal("HEAD"); (got == "dev@example.com") != tc.signers {
 					t.Fatalf("allowedPrincipal = %q; want allowed %t", got, tc.signers)
+				}
+			})
+		}
+	})
+	t.Run("add", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("runs git")
+		}
+		tests := []struct {
+			current string
+			name    string
+			want    func(public string) string
+		}{
+			{name: "new file", want: func(public string) string { return "test@example.com namespaces=\"god-contract\" " + public + "\n" }},
+			{current: "other@example.com ssh-ed25519 BBBB\n", name: "keeps other signers", want: func(public string) string {
+				return "other@example.com ssh-ed25519 BBBB\ntest@example.com namespaces=\"god-contract\" " + public + "\n"
+			}},
+			{name: "already listed", want: func(public string) string { return "me@example.com " + public + "\n" }},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				commit := gitRepo(t)
+				key, public := testKey(t, "approver")
+				public = strings.Join(strings.Fields(public)[:2], " ")
+				files := map[string]string{"README.md": "x\n"}
+				switch {
+				case tc.current != "":
+					files[signersFile] = tc.current
+				case tc.name == "already listed":
+					files[signersFile] = tc.want(public)
+				}
+				commit(files)
+				if out, err := exec.Command("git", "config", "god.approvalKey", key).CombinedOutput(); err != nil {
+					t.Fatalf("git config: %v\n%s", err, out)
+				}
+				if err := signerCmd([]string{"-add"}); err != nil {
+					t.Fatal(err)
+				}
+				got, err := os.ReadFile(signersFile)
+				if err != nil || string(got) != tc.want(public) {
+					t.Fatalf("%s = %q, %v; want %q", signersFile, got, err, tc.want(public))
 				}
 			})
 		}

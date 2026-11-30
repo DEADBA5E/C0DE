@@ -11,7 +11,7 @@ Agents write code fast. Without help, humans either read every line or stop chec
 `god` is one Go command that runs every check:
 
 - **Vet**: `go vet`, gofmt and custom analyzers that enforce one style. Comments must start with `// !`, struct fields and literals are sorted, errors come from `cockroachdb/errors`, tests use the Test > group > case shape, and API and SQL names follow fixed rules. `god fix` applies the fixes it can.
-- **Contracts**: `contract/` holds the API spec, database schema and test list, all generated. When one of them changes, the change needs a human approval signed with your SSH key, which an agent can't make.
+- **Contracts**: `contract/` holds the API spec, database schema and test list, all generated, so a change to any of them stands out in review. A repo can require a human for contract changes beyond added tests: an approval signed with your SSH key, which an agent can't make, a GitHub code owner review, or both.
 - **Hooks**: Claude Code and Codex run `god vet` after each edit, and fix, vet, fast tests and the contract check before they stop. Git runs the same checks on commit and the full tests on push.
 - **Reviews**: a push needs an agent review of the pushed code, stored as a git note. CI checks that the review exists, that any needed approval is there and signed, and that commit messages follow the rules.
 
@@ -37,7 +37,7 @@ go install tool
 god init          # hooks, agent settings, CI workflows, AGENTS.md section, .gitignore lines
 ```
 
-`god vet` fails when those files drift from what god writes; rerun `god init` after upgrading god. Make `check` and `gate` required checks on your main branch, and add approvers to `.github/allowed_signers` (see [doc/code.md](doc/code.md)).
+`god vet` fails when those files drift from what god writes; rerun `god init` after upgrading god. Make `check` and `gate` required checks on your main branch. Contract approvals are off by default; turn them on with `god review signer -add`, or ask for a code owner review with `god init -owner @you` (see [Approvals](doc/code.md#approvals)).
 
 To add your own analyzers, build your own god and pin it instead:
 

@@ -24,15 +24,15 @@ var (
 )
 
 const (
-	agentsEnd   = "<!-- /god -->"
-	agentsStart = "<!-- god -->"
+	agentsEnd      = "<!-- /god -->"
+	agentsStart    = "<!-- god -->"
+	codeOwnersFile = ".github/CODEOWNERS"
 )
 
 type scaffoldFile struct {
-	mode     os.FileMode
-	optional bool
-	path     string
-	want     func(current []byte) ([]byte, error)
+	mode os.FileMode
+	path string
+	want func(current []byte) ([]byte, error)
 }
 
 func scaffold() ([]scaffoldFile, error) {
@@ -48,10 +48,9 @@ func scaffold() ([]scaffoldFile, error) {
 	files := []scaffoldFile{
 		{path: ".claude/settings.json", want: agentHooks("Edit|Write|MultiEdit")},
 		{path: ".codex/hooks.json", want: agentHooks("^apply_patch$")},
-		{optional: true, path: ".github/allowed_signers", want: allowedSigners},
 		{path: ".github/workflows/check.yml", want: fixed(strings.ReplaceAll(checkWorkflow, "GO_VERSION_FILE", goVersionFile))},
 		{path: ".github/workflows/gate.yml", want: fixed(strings.ReplaceAll(gate, "GO_VERSION_FILE", goVersionFile))},
-		{path: ".gitignore", want: ignoreLines("/.god/", "/bin/")},
+		{path: ".gitignore", want: ensureLines("/.god/", "/bin/")},
 		{path: "AGENTS.md", want: agentsFile},
 	}
 	for _, name := range gitHooks {
@@ -63,6 +62,7 @@ func scaffold() ([]scaffoldFile, error) {
 func initCmd(args []string) error {
 	flags := flag.NewFlagSet("init", flag.ContinueOnError)
 	check := flags.Bool("check", false, "report files that differ from what god init writes, and exit 1 if any do")
+	owner := flags.String("owner", "", "GitHub user or team (@name or @org/team) to add as code owner of contract/ and .github/ in .github/CODEOWNERS")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -73,14 +73,16 @@ func initCmd(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *owner != "" {
+		if !strings.HasPrefix(*owner, "@") {
+			return errors.Newf("-owner %q: want @user or @org/team", *owner)
+		}
+		files = append(files, scaffoldFile{path: codeOwnersFile, want: addOwner(*owner, "/.github/", "/contract/")})
+	}
 	for _, file := range files {
 		current, want, err := file.contents()
 		if err != nil {
 			return err
-		}
-		if want == nil {
-			fmt.Printf("skipped %s: run git config god.approvalKey \"ssh-ed25519 ...\" first\n", file.path)
-			continue
 		}
 		if bytes.Equal(current, want) && file.modeOK() {
 			continue
@@ -107,9 +109,6 @@ func initCheck() error {
 	}
 	var stale []string
 	for _, file := range files {
-		if file.optional {
-			continue
-		}
 		current, want, err := file.contents()
 		if err != nil {
 			return err
@@ -157,7 +156,7 @@ func agentsFile(current []byte) ([]byte, error) {
 	return []byte(strings.TrimRight(text, "\n") + "\n\n" + agentsSection), nil
 }
 
-func ignoreLines(lines ...string) func([]byte) ([]byte, error) {
+func ensureLines(lines ...string) func([]byte) ([]byte, error) {
 	return func(current []byte) ([]byte, error) {
 		text := string(current)
 		existing := strings.Split(text, "\n")
@@ -174,19 +173,26 @@ func ignoreLines(lines ...string) func([]byte) ([]byte, error) {
 	}
 }
 
-func allowedSigners(current []byte) ([]byte, error) {
-	if current != nil {
-		return current, nil
+func addOwner(owner string, paths ...string) func([]byte) ([]byte, error) {
+	return func(current []byte) ([]byte, error) {
+		lines := strings.Split(strings.TrimSuffix(string(current), "\n"), "\n")
+		if len(current) == 0 {
+			lines = nil
+		}
+		for _, path := range paths {
+			i := slices.IndexFunc(lines, func(line string) bool {
+				fields := strings.Fields(line)
+				return len(fields) > 0 && fields[0] == path
+			})
+			switch {
+			case i < 0:
+				lines = append(lines, path+" "+owner)
+			case !slices.Contains(strings.Fields(lines[i]), owner):
+				lines[i] += " " + owner
+			}
+		}
+		return []byte(strings.Join(lines, "\n") + "\n"), nil
 	}
-	key, err := git("config", "god.approvalKey")
-	if err != nil || key == "" {
-		return nil, nil
-	}
-	email, err := git("config", "user.email")
-	if err != nil {
-		return nil, errors.Wrap(err, "git config user.email")
-	}
-	return []byte(email + " " + key + "\n"), nil
 }
 
 func agentHooks(editMatcher string) func([]byte) ([]byte, error) {

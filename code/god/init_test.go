@@ -44,9 +44,9 @@ func TestInit(t *testing.T) {
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				got, err := ignoreLines("/.god/", "/bin/")([]byte(tc.current))
+				got, err := ensureLines("/.god/", "/bin/")([]byte(tc.current))
 				if err != nil || string(got) != tc.want {
-					t.Fatalf("ignoreLines = %q, %v; want %q", got, err, tc.want)
+					t.Fatalf("ensureLines = %q, %v; want %q", got, err, tc.want)
 				}
 			})
 		}
@@ -94,6 +94,25 @@ func TestInit(t *testing.T) {
 			})
 		}
 	})
+	t.Run("code owners", func(t *testing.T) {
+		tests := []struct {
+			current string
+			name    string
+			want    string
+		}{
+			{name: "missing", want: "/.github/ @me\n/contract/ @me\n"},
+			{current: "* @all\n/contract/ @team\n", name: "joins existing owners", want: "* @all\n/contract/ @team @me\n/.github/ @me\n"},
+			{current: "/.github/ @me\n/contract/ @me\n", name: "already owner", want: "/.github/ @me\n/contract/ @me\n"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				got, err := addOwner("@me", "/.github/", "/contract/")([]byte(tc.current))
+				if err != nil || string(got) != tc.want {
+					t.Fatalf("addOwner = %q, %v; want %q", got, err, tc.want)
+				}
+			})
+		}
+	})
 	t.Run("check", func(t *testing.T) {
 		if testing.Short() {
 			t.Skip("runs git")
@@ -102,10 +121,13 @@ func TestInit(t *testing.T) {
 			chmod   string
 			edit    string
 			name    string
+			owner   string
 			repair  bool
 			wantErr string
 		}{
 			{name: "fresh"},
+			{name: "code owner", owner: "@octo/reviewers"},
+			{name: "code owner without at", owner: "octo", wantErr: "want @user"},
 			{edit: ".github/workflows/gate.yml", name: "edited workflow", wantErr: ".github/workflows/gate.yml"},
 			{edit: "AGENTS.md", name: "edited agents section", wantErr: "AGENTS.md"},
 			{chmod: ".githooks/pre-push", name: "hook not executable", wantErr: ".githooks/pre-push"},
@@ -118,8 +140,18 @@ func TestInit(t *testing.T) {
 				if err := os.WriteFile("go.mod", []byte("module app\n\ngo 1.27\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}
-				if err := initCmd(nil); err != nil {
+				var args []string
+				if tc.owner != "" {
+					args = []string{"-owner", tc.owner}
+				}
+				if err := initCmd(args); err != nil {
+					if tc.wantErr != "" && strings.Contains(err.Error(), tc.wantErr) {
+						return
+					}
 					t.Fatal(err)
+				}
+				if owners, _ := os.ReadFile(codeOwnersFile); tc.owner != "" && string(owners) != "/.github/ "+tc.owner+"\n/contract/ "+tc.owner+"\n" {
+					t.Fatalf("%s = %q; want contract/ owned by %s", codeOwnersFile, owners, tc.owner)
 				}
 				if tc.edit != "" {
 					data, err := os.ReadFile(tc.edit)

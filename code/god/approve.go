@@ -71,18 +71,95 @@ func trustedApproval(sha, base, tip string) (*approval, error) {
 	}
 	signers, err := git("show", tip+":"+signersFile)
 	if err != nil {
-		if os.Getenv("GOD_BOOTSTRAP_SIGNERS") == "" {
-			return nil, errors.Newf("the base has no %s to check the contract approval against; set GOD_BOOTSTRAP_SIGNERS=1 to trust this change's own signers once", signersFile)
-		}
-		if signers, err = git("show", sha+":"+signersFile); err != nil {
-			return nil, errors.Newf("no %s to check the contract approval against", signersFile)
-		}
-		fmt.Fprintf(os.Stderr, "god: warning: trusting %s from this change because GOD_BOOTSTRAP_SIGNERS is set\n", signersFile)
+		return nil, errors.Newf("the base has no %s to check the contract approval against", signersFile)
 	}
 	if err := verifySignature(signers, a.By, approvalNamespace, a.payload(), a.Signature); err != nil {
 		return nil, errors.Wrapf(err, "contract approval by %s is not signed by an allowed signer in %s", a.By, signersFile)
 	}
 	return a, nil
+}
+
+const testsContract = "contract/tests.txt"
+
+func needsApproval(base, sha, tip string) (bool, string, error) {
+	if tip == "" {
+		return false, "approvals are off: no base branch", nil
+	}
+	listed, err := git("ls-tree", "--name-only", tip, "--", signersFile)
+	if err != nil {
+		return false, "", errors.Wrapf(err, "read %s from %.12s", signersFile, tip)
+	}
+	if listed == "" {
+		return false, "approvals are off: the base has no " + signersFile, nil
+	}
+	paths, err := git(append([]string{"diff", "--name-only", "--no-renames", base, sha, "--"}, protectedPaths...)...)
+	if err != nil {
+		return false, "", err
+	}
+	if paths != testsContract {
+		return true, "", nil
+	}
+	before, err := contractAt(base)
+	if err != nil {
+		return false, "", err
+	}
+	after, err := contractAt(sha)
+	if err != nil {
+		return false, "", err
+	}
+	kept := testNames(after)
+	for name := range testNames(before) {
+		if !kept[name] {
+			return true, "", nil
+		}
+	}
+	return false, "only new tests in " + testsContract, nil
+}
+
+func contractAt(rev string) (string, error) {
+	listed, err := git("ls-tree", "--name-only", rev, "--", testsContract)
+	if err != nil || listed == "" {
+		return "", err
+	}
+	return git("show", rev+":"+testsContract)
+}
+
+func testNames(contract string) map[string]bool {
+	names := map[string]bool{}
+	var path []string
+	for line := range strings.Lines(contract) {
+		name := strings.TrimSpace(line)
+		if name == "" {
+			continue
+		}
+		depth := (len(line) - len(strings.TrimLeft(line, " "))) / 2
+		path = append(path[:min(depth, len(path))], name)
+		names[strings.Join(path, "\n")] = true
+	}
+	return names
+}
+
+func announceUnapproved(base, sha, why string) error {
+	fmt.Fprintf(os.Stderr, "god: contract/ or the trust files changed at %.12s and need no approval: %s\n", sha, why)
+	if os.Getenv("GITHUB_ACTIONS") != "true" {
+		return nil
+	}
+	fmt.Printf("::warning title=Contract changed::contract/ or the trust files changed without a human approval (%s); check the diff in the job summary\n", why)
+	summary := os.Getenv("GITHUB_STEP_SUMMARY")
+	if summary == "" {
+		return nil
+	}
+	diff, err := protectedDiff("--no-color", base, sha)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(summary, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = fmt.Fprintf(f, "## Contract changes\n\nNo human approval needed: %s.\n\n~~~~diff\n%s\n~~~~\n", why, diff)
+	return err
 }
 
 func verifySignature(signers, principal, namespace, payload, signature string) error {
@@ -257,6 +334,13 @@ func pendingApproval(rev, baseFlag string) (pending, error) {
 	if err != nil {
 		return pending{}, err
 	}
+	needed, why, err := needsApproval(base, sha, baseTip(sha, baseFlag))
+	if err != nil {
+		return pending{}, err
+	}
+	if !needed {
+		return pending{}, errNoApproval{why}
+	}
 	diff, err := protectedDiff("--no-color", base, sha)
 	if err != nil {
 		return pending{}, err
@@ -275,6 +359,19 @@ func pendingApproval(rev, baseFlag string) (pending, error) {
 	return pending{Base: base, Commit: sha, Contract: contract, Diff: diff, From: from}, nil
 }
 
+type errNoApproval struct{ why string }
+
+func (e errNoApproval) Error() string { return "no approval needed: " + e.why }
+
+func noApprovalNeeded(err error) error {
+	var none errNoApproval
+	if errors.As(err, &none) {
+		fmt.Println(none.Error())
+		return nil
+	}
+	return err
+}
+
 func approvalFlags(name string) (*flag.FlagSet, *string) {
 	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	base := flags.String("base", "", "the pull request's target branch (default: origin/HEAD, origin/main or main)")
@@ -288,7 +385,7 @@ func diffCmd(args []string) error {
 	}
 	p, err := pendingApproval(revArg(flags.Args()), *base)
 	if err != nil {
-		return err
+		return noApprovalNeeded(err)
 	}
 	root, err := git("rev-parse", "--show-toplevel")
 	if err != nil {
@@ -313,7 +410,7 @@ func approveCmd(args []string) error {
 	}
 	p, err := pendingApproval(revArg(flags.Args()), *base)
 	if err != nil {
-		return err
+		return noApprovalNeeded(err)
 	}
 	if err := confirmApproval(p, *shown); err != nil {
 		return err
@@ -357,6 +454,7 @@ func confirmApproval(p pending, shown string) error {
 
 func signerCmd(args []string) error {
 	flags := flag.NewFlagSet("review signer", flag.ContinueOnError)
+	add := flags.Bool("add", false, "add god.approvalKey to "+signersFile+", which turns on approvals once merged")
 	try := flags.Bool("test", false, "sign a throwaway statement to check where the prompt appears")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -364,6 +462,9 @@ func signerCmd(args []string) error {
 	key := publicKey()
 	if key == "" {
 		return errors.Newf("no signing key; set git config god.approvalKey to your public key (or a key file) and add it to %s", signersFile)
+	}
+	if *add {
+		return addSigner(key)
 	}
 	base := baseTip("HEAD", "")
 	principal := "none: add the key to " + signersFile + " and merge it"
@@ -390,6 +491,42 @@ func signerCmd(args []string) error {
 		return errors.Wrap(err, "the signature is not from god.approvalKey")
 	}
 	fmt.Println("test signature ok")
+	return nil
+}
+
+func addSigner(key string) error {
+	email, err := git("config", "user.email")
+	if err != nil || email == "" {
+		return errors.New("set git config user.email first; it names you in approvals")
+	}
+	fields := strings.Fields(key)
+	if len(fields) < 2 {
+		return errors.New("god.approvalKey is not a public key, or a key file with its .pub beside it")
+	}
+	root, err := git("rev-parse", "--show-toplevel")
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(root, signersFile)
+	current, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if principalFor(string(current), fields[1]) != "" {
+		fmt.Printf("%s already lists this key\n", signersFile)
+		return nil
+	}
+	updated, err := ensureLines(email + " namespaces=\"" + approvalNamespace + "\" " + fields[0] + " " + fields[1])(current)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, updated, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("added your key to %s; commit it, and once it reaches the base branch, changes to contract/ beyond additions need a signed approval\n", signersFile)
 	return nil
 }
 
