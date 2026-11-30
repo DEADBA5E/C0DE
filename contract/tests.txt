@@ -139,6 +139,16 @@ dead/code/cmd/god
       module path package
       tool defaults first
       verbose
+  TestGoxBinary
+    archives
+      bare name
+      checksum mismatch
+      no binary
+      release layout
+  TestGoxTool
+    cache
+      downloads once
+      uses the cached binary
   TestHooks
     claude edit
       bad input

@@ -147,17 +147,18 @@ func goxCmd(check bool) error {
 	if err != nil || len(files) == 0 {
 		return err
 	}
-	if _, err := exec.LookPath("gox"); err != nil {
-		return errors.New("gox is required for .gox templates; install the release binary from https://github.com/doors-dev/gox/releases")
+	gox, err := goxTool()
+	if err != nil {
+		return err
 	}
 	fmtArgs, genArgs := []string{"fmt", "-no-go"}, []string{"gen"}
 	if check {
 		fmtArgs, genArgs = append(fmtArgs, "-check"), append(genArgs, "-check")
 	}
-	if err := execCmd("gox", append(fmtArgs, files...)...); err != nil {
+	if err := execCmd(gox, append(fmtArgs, files...)...); err != nil {
 		return errors.Wrap(err, "gox fmt; run god fix")
 	}
-	return errors.Wrap(execCmd("gox", append(genArgs, files...)...), "gox gen; run god fix")
+	return errors.Wrap(execCmd(gox, append(genArgs, files...)...), "gox gen; run god fix")
 }
 
 func gofmtCheck() error {

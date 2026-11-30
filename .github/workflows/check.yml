@@ -24,20 +24,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.work
-          cache-dependency-path: |
-            go.sum
-            code/go.sum
-      - name: Install gox
-        env:
-          GOX_VERSION: v0.4.0
-          GOX_SHA256: fa20a66e24525c0c6b2a3239d354e6f12f1a73e0c0a0756fc41f915fcb14ee3f
-        run: |
-          curl -fsSLo gox.tar.gz "https://github.com/doors-dev/gox/releases/download/${GOX_VERSION}/gox_linux_amd64.tar.gz"
-          echo "${GOX_SHA256}  gox.tar.gz" | sha256sum -c
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf gox.tar.gz -C "$HOME/.local/bin" gox
-          rm gox.tar.gz
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          cache-dependency-path: code/go.sum
       - name: Install god
         run: |
           go install tool

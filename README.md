@@ -35,7 +35,7 @@ The todo page with an agent next to it is `ui` (Doors and gox templates, with a 
 go run ./cmd/ui   # serve on localhost:8090
 ```
 
-Templates are `.gox` files; install [gox](https://github.com/doors-dev/gox/releases) (v0.4.0). `god fix` formats them and regenerates the `.x.go` files, and `god vet` fails when those are stale.
+Templates are `.gox` files. god downloads the pinned [gox](https://github.com/doors-dev/gox) release to `bin/` and checks its checksum; `god fix` formats templates and regenerates their `.x.go` files, and `god vet` fails when those are stale. The `.x.go` files are committed so `go build`, `go test` and `go run` work without gox.
 
 There are no migrations yet: after changing `schema.sql`, delete `tasks.db` so it is recreated.
 
