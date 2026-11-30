@@ -167,10 +167,11 @@ dead/code/cmd/god
       tool defaults first
       verbose
   TestHooks
-    claude edit
+    agent edits
       bad input
-      markdown skipped
-      no path skipped
+      claude edit
+      codex patch
+      no path
     optional argument
       missing
       present

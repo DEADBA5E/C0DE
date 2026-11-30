@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/cockroachdb/errors"
@@ -67,7 +69,7 @@ func shim(name string) string {
 
 func hookCmd(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: god hook commit-msg|pre-commit|pre-push|prepare-commit-msg|claude-edit|claude-stop")
+		return errors.New("usage: god hook commit-msg|pre-commit|pre-push|prepare-commit-msg|agent-edit|agent-stop")
 	}
 	if os.Getenv("GOD_REVIEW") != "" {
 		return nil
@@ -90,10 +92,10 @@ func hookCmd(args []string) error {
 			return errors.New("usage: god hook pre-push <remote> [url]")
 		}
 		return prePush(args[1], os.Stdin)
-	case "claude-edit":
-		return claudeEdit(os.Stdin)
-	case "claude-stop":
-		return claudeStop(os.Stdin)
+	case "agent-edit":
+		return agentEdit(os.Stdin)
+	case "agent-stop":
+		return agentStop(os.Stdin)
 	}
 	return errors.Newf("unknown hook %q", args[0])
 }
@@ -200,22 +202,40 @@ func prePush(remote string, stdin io.Reader) error {
 	return nil
 }
 
-func claudeEdit(stdin io.Reader) error {
+var patchFile = regexp.MustCompile(`(?m)^\*\*\* (?:Add|Update) File: (.+)$`)
+
+func editedPaths(stdin io.Reader) ([]string, error) {
 	var input struct {
 		ToolInput struct {
+			Command  string `json:"command"`
 			FilePath string `json:"file_path"`
 		} `json:"tool_input"`
 	}
 	if err := json.NewDecoder(stdin).Decode(&input); err != nil {
+		return nil, err
+	}
+	var paths []string
+	if input.ToolInput.FilePath != "" {
+		paths = append(paths, input.ToolInput.FilePath)
+	}
+	for _, match := range patchFile.FindAllStringSubmatch(input.ToolInput.Command, -1) {
+		paths = append(paths, strings.TrimSpace(match[1]))
+	}
+	return paths, nil
+}
+
+func agentEdit(stdin io.Reader) error {
+	paths, err := editedPaths(stdin)
+	if err != nil {
 		return err
 	}
-	if !strings.HasSuffix(input.ToolInput.FilePath, ".go") {
+	if !slices.ContainsFunc(paths, func(path string) bool { return slices.Contains([]string{".go", ".gox", ".sql"}, filepath.Ext(path)) }) {
 		return nil
 	}
 	return toAgent(vetAll)
 }
 
-func claudeStop(stdin io.Reader) error {
+func agentStop(stdin io.Reader) error {
 	var input struct {
 		StopHookActive bool `json:"stop_hook_active"`
 	}
