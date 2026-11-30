@@ -1,4 +1,4 @@
-# DEAD TOOLS
+# DEAD C0DE
 
 Tools for building software with coding agents, plus a small tasks app to try them on.
 
@@ -22,7 +22,7 @@ See [doc/code.md](doc/code.md) for details.
 Install Go (the version in `go.work` or newer) and, for the browser test, Chrome. Then from the repository root:
 
 ```sh
-go install tool   # installs god, which then rebuilds itself from code/ here
+go install tool   # installs god, which then rebuilds itself from cmd/god here
 god hooks install # git hooks; Claude Code and Codex pick up theirs from the repo
 god dev           # todo page and API on localhost:8080 (docs at /docs), rebuilt on save
 ```
@@ -32,7 +32,7 @@ On first use, god downloads its pinned helpers (gox, sqlc) to `bin/`. The todo p
 ## Use in another repo
 
 ```sh
-go get -tool github.com/DEADBA5E/tools/code/cmd/god@latest
+go get -tool github.com/DEADBA5E/C0DE/cmd/god@latest
 go install tool
 god init          # hooks, agent settings, CI workflows, AGENTS.md section, .gitignore lines
 ```
@@ -47,7 +47,7 @@ package main
 
 import (
 	"example.com/app/lint"
-	"github.com/DEADBA5E/tools/code/god"
+	"github.com/DEADBA5E/C0DE/god"
 )
 
 func main() { god.Main(lint.Analyzer) }
