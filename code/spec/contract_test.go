@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"dead/code/spec"
+	"github.com/DEADBA5E/tools/code/spec"
 )
 
 const contractSource = `package sample

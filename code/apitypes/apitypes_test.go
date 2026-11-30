@@ -3,7 +3,7 @@ package apitypes_test
 import (
 	"testing"
 
-	"dead/code/apitypes"
+	"github.com/DEADBA5E/tools/code/apitypes"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 

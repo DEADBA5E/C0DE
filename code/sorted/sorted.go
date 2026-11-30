@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"dead/code/generated"
+	"github.com/DEADBA5E/tools/code/generated"
 	"golang.org/x/tools/go/analysis"
 )
 

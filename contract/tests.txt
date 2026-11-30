@@ -27,27 +27,99 @@ dead/api_test
       done keeps title
       empty keeps both
       title keeps done
-dead/code/apitypes_test
+dead/db_test
+  TestConnect
+    settings
+      file
+      memory
+      with query
+  TestOpen
+    migrations
+      database from before migrations
+      new database
+      reopened database
+  TestTime
+    storage
+      converts to UTC
+      truncates to milliseconds
+      whole seconds
+dead/tasks_test
+  TestPage
+    limits
+      max
+      one
+      over max
+      zero
+  TestService
+    operations
+      create
+      create empty title
+      create long title
+      create longest title
+      delete
+      delete missing
+      get
+      get missing
+      update
+      update empty title
+      update missing
+  TestTitleLimit
+    schema tags
+      create
+      update
+dead/ui
+  TestBrowser
+    todo [slow]
+      add, complete and delete
+      task added through the API appears
+  TestConfirmDelete
+    answers
+      delete
+      dismissed
+      keep
+      missing
+  TestPage
+    render
+      done task
+      empty
+      tasks
+    routes
+      API docs
+      OpenAPI spec
+      task list
+      todo page
+  TestToolInputs
+    title limit
+      edit task
+github.com/DEADBA5E/tools/code/apitypes_test
   TestAnalyzer
     fixtures [slow]
       handlers
-dead/code/cmd/contract
-  TestModuleContracts
-    run [slow]
-      duplicate
-      files
-    workspace
-      single
-      skips code
-  TestOrphaned
-    files
-      none
-      stale
-dead/code/cmd/god
+github.com/DEADBA5E/tools/code/comment_test
+  TestAnalyzer
+    fixtures [slow]
+      comments
+      generated
+github.com/DEADBA5E/tools/code/errs_test
+  TestAnalyzer
+    fixtures [slow]
+      bad
+      both
+      generated
+      good
+github.com/DEADBA5E/tools/code/generated_test
+  TestFile
+    headers
+      go generate
+      gox
+      gox marker after package
+      plain
+github.com/DEADBA5E/tools/code/god
   TestAmend
     commit message [slow]
       amend keeps the amended commit's areas
       amend keeps the contract trailer rule
+      first commit
       new commit cannot claim earlier areas
       reword with nothing staged
       stale marker is cleared
@@ -82,8 +154,10 @@ dead/code/cmd/god
       unknown parent amend
       unknown parent message
     areas
+      deeper module
       module root
       nested package
+      outside nested modules
       package
       root file
       testdata belongs to its package
@@ -120,20 +194,32 @@ dead/code/cmd/god
       path with spaces
   TestContractCmd
     arguments
-      check with flags
-      generate
+      extra
       missing
       unknown
   TestDev
     air flags
       defaults
-      quoted paths
+      god source
+      program flags
+    command
+      ambiguous
+      beside own god
+      none
+      only command
+      server
   TestExtract
     archives
       bare name
       checksum mismatch
       no binary
       release layout
+  TestFindTool
+    workspaces
+      god source
+      no tool
+      own god
+      pinned god
   TestGate
     verify [slow]
       approval carries to later commits
@@ -164,8 +250,10 @@ dead/code/cmd/god
       flag value path then package
       flag values
       module path package
+      module without dots
       tool defaults first
       verbose
+      vet value
   TestHooks
     agent edits
       bad input
@@ -203,11 +291,47 @@ dead/code/cmd/god
       staged only
       unstaged change
       untracked
+  TestInit
+    agent hooks
+      already installed
+      keeps other settings
+      missing
+    agents
+      appends
+      missing
+      replaces
+    check [slow]
+      edited agents section
+      edited workflow
+      fresh
+      hook not executable
+      init repairs hook
+    gitignore
+      complete
+      missing
+      partial
+  TestIsVetTool
+    arguments
+      command
+      command ending in cfg
+      command with flag
+      config
+      flags
+      none
+      version
+  TestModuleContracts
+    run [slow]
+      duplicate
+      files
   TestNotes
     lookup [slow]
       fetched reviews
       other notes
       own reviews
+  TestOrphaned
+    files
+      none
+      stale
   TestPush
     targets
       branch
@@ -291,36 +415,17 @@ dead/code/cmd/god
       repo flag with value
       tags
       tracking branch
-dead/code/comment_test
-  TestAnalyzer
-    fixtures [slow]
-      comments
-      generated
-dead/code/errs_test
-  TestAnalyzer
-    fixtures [slow]
-      bad
-      both
-      generated
-      good
-dead/code/generated_test
-  TestFile
-    headers
-      go generate
-      gox
-      gox marker after package
-      plain
-dead/code/schema_test
+github.com/DEADBA5E/tools/code/schema_test
   TestAnalyzer
     fixtures [slow]
       valid
       violations
-dead/code/sorted_test
+github.com/DEADBA5E/tools/code/sorted_test
   TestAnalyzer
     fixtures [slow]
       sibling
       sorted
-dead/code/spec_test
+github.com/DEADBA5E/tools/code/spec_test
   TestContract
     extraction [slow]
       addition
@@ -369,67 +474,25 @@ dead/code/spec_test
   TestSpec
     hierarchy [slow]
       shapes
-dead/db_test
-  TestConnect
-    settings
-      file
-      memory
-      with query
-  TestOpen
-    migrations
-      database from before migrations
-      new database
-      reopened database
-  TestTime
-    storage
-      converts to UTC
-      truncates to milliseconds
-      whole seconds
-dead/tasks_test
-  TestPage
-    limits
-      max
-      one
-      over max
-      zero
-  TestService
-    operations
-      create
-      create empty title
-      create long title
-      create longest title
-      delete
-      delete missing
-      get
-      get missing
-      update
-      update empty title
-      update missing
-  TestTitleLimit
-    schema tags
-      create
-      update
-dead/ui
-  TestBrowser
-    todo [slow]
-      add, complete and delete
-      task added through the API appears
-  TestConfirmDelete
-    answers
-      delete
-      dismissed
-      keep
-      missing
-  TestPage
-    render
-      done task
+github.com/DEADBA5E/tools/code/workspace
+  TestEnv
+    layouts
+      module
+      workspace
+  TestModules
+    layouts
       empty
-      tasks
-    routes
-      API docs
-      OpenAPI spec
-      task list
-      todo page
-  TestToolInputs
-    title limit
-      edit task
+      module
+      none
+      outside
+      workspace
+  TestPatterns
+    modules
+      directory
+      nested
+      root
+  TestRoot
+    layouts [slow]
+      module
+      none
+      workspace

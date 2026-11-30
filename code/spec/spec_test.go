@@ -1,7 +1,7 @@
 package spec_test
 
 import (
-	"dead/code/spec"
+	"github.com/DEADBA5E/tools/code/spec"
 	"golang.org/x/tools/go/analysis/analysistest"
 	"testing"
 )

@@ -3,7 +3,7 @@ package comment_test
 import (
 	"testing"
 
-	"dead/code/comment"
+	"github.com/DEADBA5E/tools/code/comment"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 

@@ -3,6 +3,7 @@ package spec
 import (
 	"go/ast"
 	"go/constant"
+	"go/token"
 	"go/types"
 	"strings"
 	"unicode"
@@ -19,22 +20,21 @@ var Analyzer = &analysis.Analyzer{
 
 func run(pass *analysis.Pass) (any, error) {
 	guards := map[*ast.CallExpr]bool{}
-	for _, file := range pass.Files {
-		if !strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
-			continue
-		}
+	for _, file := range testFiles(pass) {
 		for _, decl := range file.Decls {
 			fn, sig := testFunction(pass, decl)
 			if fn == nil {
 				continue
 			}
-			check(pass, fn.Body, sig.Params().At(0), 0, guards)
+			if check(pass, fn.Body, sig.Params().At(0), 0, guards) {
+				continue
+			}
+			if _, err := testSpec(pass, fn, sig); err != nil {
+				pass.Reportf(err.pos, "%v", err)
+			}
 		}
 	}
-	for _, file := range pass.Files {
-		if !strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
-			continue
-		}
+	for _, file := range testFiles(pass) {
 		ast.Inspect(file, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok && isShort(pass, call) && !guards[call] {
 				pass.Reportf(call.Pos(), "spec: testing.Short is only allowed as the first statement of a Test or group: if testing.Short() { t.Skip(reason) }")
@@ -43,6 +43,16 @@ func run(pass *analysis.Pass) (any, error) {
 		})
 	}
 	return nil, nil
+}
+
+func testFiles(pass *analysis.Pass) []*ast.File {
+	var files []*ast.File
+	for _, file := range pass.Files {
+		if strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
+			files = append(files, file)
+		}
+	}
+	return files
 }
 
 func isShort(pass *analysis.Pass, call *ast.CallExpr) bool {
@@ -158,7 +168,12 @@ func subtests(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object) [
 	return result
 }
 
-func check(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object, depth int, guards map[*ast.CallExpr]bool) {
+func check(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object, depth int, guards map[*ast.CallExpr]bool) bool {
+	reported := false
+	report := func(pos token.Pos, format string, args ...any) {
+		reported = true
+		pass.Reportf(pos, format, args...)
+	}
 	if depth < 2 {
 		if guard := shortGuard(pass, body, receiver); guard != nil {
 			guards[guard] = true
@@ -168,7 +183,7 @@ func check(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object, dept
 	for _, child := range children {
 		call := child.call
 		if depth >= 2 {
-			pass.Reportf(call.Pos(), "spec: cases must be leaves; expected Test/group/case")
+			report(call.Pos(), "spec: cases must be leaves; expected Test/group/case")
 			continue
 		}
 		if len(call.Args) != 2 {
@@ -177,26 +192,28 @@ func check(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object, dept
 		if depth == 0 {
 			value := pass.TypesInfo.Types[call.Args[0]].Value
 			if child.inLoop || value == nil || value.Kind() != constant.String || constant.StringVal(value) == "" {
-				pass.Reportf(call.Pos(), "spec: groups must be explicit subtests with non-empty constant names outside loops")
+				report(call.Pos(), "spec: groups must be explicit subtests with non-empty constant names outside loops")
 			} else if child.conditional {
-				pass.Reportf(call.Pos(), "spec: groups must run unconditionally; use if testing.Short() { t.Skip(reason) } inside the group to skip it")
+				report(call.Pos(), "spec: groups must run unconditionally; use if testing.Short() { t.Skip(reason) } inside the group to skip it")
 			}
 		}
 		if depth == 1 && child.conditional {
-			pass.Reportf(call.Pos(), "spec: cases must run unconditionally in their table loop; put the condition inside the case")
+			report(call.Pos(), "spec: cases must run unconditionally in their table loop; put the condition inside the case")
 			continue
 		}
 		callback, ok := call.Args[1].(*ast.FuncLit)
 		if !ok {
-			pass.Reportf(call.Pos(), "spec: subtests must use inline func(t *testing.T) callbacks")
+			report(call.Pos(), "spec: subtests must use inline func(t *testing.T) callbacks")
 			continue
 		}
 		if depth == 1 && !tableName(pass, call.Args[0], child.loops) {
-			pass.Reportf(call.Pos(), "spec: cases must run in a slice, array, or map table loop and use a table-derived name")
+			report(call.Pos(), "spec: cases must run in a slice, array, or map table loop and use a table-derived name")
 		}
 		signature, ok := pass.TypesInfo.TypeOf(callback).(*types.Signature)
 		if ok && signature.Params().Len() == 1 {
-			check(pass, callback.Body, signature.Params().At(0), depth+1, guards)
+			if check(pass, callback.Body, signature.Params().At(0), depth+1, guards) {
+				reported = true
+			}
 		}
 	}
 	if len(children) == 0 && depth < 2 {
@@ -204,8 +221,9 @@ func check(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object, dept
 		if depth == 1 {
 			message = "spec: groups must contain table-driven case subtests (Test/group/case)"
 		}
-		pass.Reportf(body.Lbrace, "%s", message)
+		report(body.Lbrace, "%s", message)
 	}
+	return reported
 }
 
 func tableName(pass *analysis.Pass, name ast.Expr, loops []*ast.RangeStmt) bool {
