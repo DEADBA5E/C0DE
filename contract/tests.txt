@@ -3,6 +3,7 @@ dead/api_test
   TestTasks
     requests
       create
+      create blank title
       create empty title
       delete
       delete missing
@@ -10,6 +11,7 @@ dead/api_test
       get missing
       list
       update
+      update blank title
       update missing
     update
       both
@@ -235,6 +237,10 @@ dead/code/cmd/god
       slow test
       unfinished at end of stream
       verbose
+  TestSourceFiles
+    kinds
+      go skips gox output
+      gox templates
 dead/code/comment_test
   TestAnalyzer
     fixtures [slow]
@@ -247,6 +253,13 @@ dead/code/errs_test
       both
       generated
       good
+dead/code/generated_test
+  TestFile
+    headers
+      go generate
+      gox
+      gox marker after package
+      plain
 dead/code/schema_test
   TestAnalyzer
     fixtures [slow]
@@ -312,3 +325,24 @@ dead/db_test
       converts to UTC
       truncates to milliseconds
       whole seconds
+dead/tasks_test
+  TestService
+    operations
+      create
+      create empty title
+      create long title
+      create longest title
+      delete
+      delete missing
+      get
+      get missing
+      update
+      update empty title
+      update missing
+dead/ui
+  TestConfirmDelete
+    answers
+      delete
+      dismissed
+      keep
+      missing

@@ -1,13 +1,13 @@
 package schema
 
 import (
-	"go/ast"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
+	"dead/code/generated"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -39,7 +39,7 @@ type column struct {
 func run(pass *analysis.Pass) (any, error) {
 	seen := map[string]bool{}
 	for _, file := range pass.Files {
-		if ast.IsGenerated(file) {
+		if generated.File(file) {
 			continue
 		}
 		dir := filepath.Dir(pass.Fset.Position(file.Pos()).Filename)

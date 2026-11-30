@@ -108,10 +108,23 @@ func vet(args []string) error {
 	if err := goCmd(goArgs("vet", []string{"-vettool=" + tool}, args, defaultPackages)...); err != nil {
 		return err
 	}
-	return gofmtCheck()
+	if err := gofmtCheck(); err != nil {
+		return err
+	}
+	return goxCmd(true)
 }
 
 func goFiles() ([]string, error) {
+	return sourceFiles(func(path string) bool {
+		return strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, goxGenerated)
+	})
+}
+
+func goxFiles() ([]string, error) {
+	return sourceFiles(func(path string) bool { return strings.HasSuffix(path, ".gox") })
+}
+
+func sourceFiles(keep func(path string) bool) ([]string, error) {
 	var files []string
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		switch {
@@ -119,12 +132,32 @@ func goFiles() ([]string, error) {
 			return err
 		case d.IsDir() && path != "." && (d.Name() == "testdata" || d.Name() == "bin" || strings.HasPrefix(d.Name(), ".")):
 			return filepath.SkipDir
-		case !d.IsDir() && strings.HasSuffix(path, ".go"):
+		case !d.IsDir() && keep(path):
 			files = append(files, path)
 		}
 		return nil
 	})
 	return files, err
+}
+
+const goxGenerated = ".x.go"
+
+func goxCmd(check bool) error {
+	files, err := goxFiles()
+	if err != nil || len(files) == 0 {
+		return err
+	}
+	if _, err := exec.LookPath("gox"); err != nil {
+		return errors.New("gox is required for .gox templates; install the release binary from https://github.com/doors-dev/gox/releases")
+	}
+	fmtArgs, genArgs := []string{"fmt", "-no-go"}, []string{"gen"}
+	if check {
+		fmtArgs, genArgs = append(fmtArgs, "-check"), append(genArgs, "-check")
+	}
+	if err := execCmd("gox", append(fmtArgs, files...)...); err != nil {
+		return errors.Wrap(err, "gox fmt; run god fix")
+	}
+	return errors.Wrap(execCmd("gox", append(genArgs, files...)...), "gox gen; run god fix")
 }
 
 func gofmtCheck() error {
@@ -143,6 +176,9 @@ func gofmtCheck() error {
 }
 
 func fix(args []string) error {
+	if err := goxCmd(false); err != nil {
+		return err
+	}
 	if err := buildTool("deadfix", nil); err != nil {
 		return err
 	}

@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"dead/db"
+	"dead/tasks"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 )
@@ -14,16 +14,16 @@ func Config() huma.Config {
 	return config
 }
 
-func New(mux *http.ServeMux, queries *db.Queries) huma.API {
+func New(mux *http.ServeMux, service *tasks.Service) huma.API {
 	api := humago.New(mux, Config())
-	Register(api, queries)
+	Register(api, service)
 	return api
 }
 
-func Register(api huma.API, queries *db.Queries) {
-	registerTasks(api, tasks{queries: queries})
+func Register(api huma.API, service *tasks.Service) {
+	registerTasks(api, handlers{tasks: service})
 }
 
 func Spec() ([]byte, error) {
-	return New(http.NewServeMux(), nil).OpenAPI().YAML()
+	return New(http.NewServeMux(), &tasks.Service{}).OpenAPI().YAML()
 }

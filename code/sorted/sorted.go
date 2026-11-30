@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"dead/code/generated"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -38,7 +39,7 @@ func run(pass *analysis.Pass) (any, error) {
 	names := structNames(pass)
 	positional := siblingPositional(pass)
 	for _, file := range pass.Files {
-		if ast.IsGenerated(file) {
+		if generated.File(file) {
 			continue
 		}
 		exempt := exemptLines(pass, file)

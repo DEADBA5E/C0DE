@@ -29,6 +29,14 @@ The root module holds the tasks API: `db` (SQLite through sqlc; edit `schema.sql
 go run ./cmd/api -db tasks.db   # serve on localhost:8080; docs at /docs
 ```
 
+The todo page with an agent next to it is `ui` (Doors and gox templates, with a neui chat on Claude Opus 5.5). The agent adds, edits and deletes tasks through the page, and asks before deleting. It uses `ANTHROPIC_API_KEY` when set, otherwise your `ant auth login` session.
+
+```sh
+go run ./cmd/ui   # serve on localhost:8090
+```
+
+Templates are `.gox` files; install [gox](https://github.com/doors-dev/gox/releases) (v0.4.0). `god fix` formats them and regenerates the `.x.go` files, and `god vet` fails when those are stale.
+
 There are no migrations yet: after changing `schema.sql`, delete `tasks.db` so it is recreated.
 
 ## Commands

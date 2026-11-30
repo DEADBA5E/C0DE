@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 
+	"dead/code/generated"
 	"golang.org/x/tools/go/analysis"
 )
 
@@ -23,7 +24,7 @@ var rejected = map[string]bool{"errors": true, "github.com/pkg/errors": true, "g
 
 func run(pass *analysis.Pass) (any, error) {
 	for _, file := range pass.Files {
-		if ast.IsGenerated(file) {
+		if generated.File(file) {
 			continue
 		}
 		hasPath := slices.ContainsFunc(file.Imports, func(spec *ast.ImportSpec) bool { return spec.Path.Value == strconv.Quote(Path) })
