@@ -1,0 +1,30 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "16af47ce286aff471cf6c6f71d1e3518dd2ac9f1",
+  "cost_usd": 0.3010081,
+  "findings": [
+    {
+      "file": "code/cmd/god/push.go",
+      "line": 48,
+      "message": "withUpstream adds `-u \u003cremote\u003e HEAD` even when the args include `--all`, `--mirror` or `--tags`. On a branch with no upstream yet, `god push --all` becomes `git push -u --all origin HEAD`, which git rejects (\"--all can't be combined with refspecs\"). Skip these flags as `--delete` is skipped, and add a test case.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/push.go",
+      "line": 51,
+      "message": "Only `branch.\u003cname\u003e.merge` is checked. In a triangular setup (`remote.pushDefault` or `branch.\u003cname\u003e.pushRemote` set to a fork, no tracking branch), the first push sets the upstream to the push remote. That changes what `git pull` and `@{u}` point at without asking, so consider skipping `-u` when a push remote is configured.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 363,
+      "message": "`god review signer` checks the key against `.github/allowed_signers` at HEAD, but the gate checks signatures against the base revision's file. If the key was only added on the current branch, it prints a principal and looks ready, yet every approval will fail in CI. Check against the review base, or say which revision's signers file was used.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds `god review diff`, `god review approve -diff \u003cid\u003e` and `god review signer` so a human can approve contract changes from an agent's harness, plus upstream-on-first-push and the SQLite busy-timeout and title-limit tests. The approval flow looks sound, but `withUpstream` breaks `god push --all`/`--mirror` on a branch with no upstream.",
+  "tree": "2973357634520f6b555a074ad39dc3a9c8b048e0",
+  "version": 1
+}
