@@ -404,12 +404,20 @@ dead/tasks_test
       create
       update
 dead/ui
+  TestBrowser
+    todo [slow]
+      add, complete and delete
   TestConfirmDelete
     answers
       delete
       dismissed
       keep
       missing
+  TestPage
+    render
+      done task
+      empty
+      tasks
   TestToolInputs
     title limit
       edit task
