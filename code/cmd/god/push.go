@@ -28,6 +28,7 @@ func pushCmd(args []string) error {
 			return err
 		}
 	}
+	args = withUpstream(args, remote)
 	fmt.Fprintln(os.Stderr, "+ git push", strings.Join(args, " "))
 	cmd := exec.Command("git", append([]string{"push"}, args...)...)
 	cmd.Env = append(os.Environ(), "GOD_PUSH=1")
@@ -40,6 +41,26 @@ func pushCmd(args []string) error {
 	}
 	return err
 }
+
+func withUpstream(args []string, remote string) []string {
+	positional := pushArgs(args)
+	branch, _ := git("symbolic-ref", "--short", "HEAD")
+	if len(positional) > 1 || branch == "" || slices.ContainsFunc(args, func(arg string) bool { return refspecFlags[arg] || strings.HasPrefix(arg, "--repo") }) {
+		return args
+	}
+	for _, key := range []string{"branch." + branch + ".merge", "branch." + branch + ".pushRemote", "remote.pushDefault"} {
+		if value, _ := git("config", key); value != "" {
+			return args
+		}
+	}
+	out := append([]string{"-u"}, args...)
+	if len(positional) == 0 {
+		out = append(out, remote)
+	}
+	return append(out, "HEAD")
+}
+
+var refspecFlags = map[string]bool{"--all": true, "--branches": true, "--delete": true, "--mirror": true, "--tags": true, "-d": true}
 
 var pushValueFlags = map[string]bool{"--exec": true, "--push-option": true, "--receive-pack": true, "--repo": true, "-o": true}
 

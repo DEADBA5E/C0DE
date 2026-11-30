@@ -263,6 +263,20 @@ dead/code/cmd/god
     kinds
       go skips gox output
       gox templates
+  TestUpstream
+    args [slow]
+      all branches
+      branch push remote
+      deletion
+      explicit refspec
+      new branch
+      new branch to a remote
+      new branch with a flag
+      push default
+      repo flag
+      repo flag with value
+      tags
+      tracking branch
 dead/code/comment_test
   TestAnalyzer
     fixtures [slow]
