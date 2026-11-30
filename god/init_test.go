@@ -97,16 +97,22 @@ func TestInit(t *testing.T) {
 	t.Run("code owners", func(t *testing.T) {
 		tests := []struct {
 			current string
+			modules []string
 			name    string
 			want    string
 		}{
 			{name: "missing", want: "/.github/ @me\n/contract/ @me\n"},
+			{modules: []string{".", "app"}, name: "nested module", want: "/.github/ @me\n/contract/ @me\n/app/contract/ @me\n"},
 			{current: "* @all\n/contract/ @team\n", name: "joins existing owners", want: "* @all\n/contract/ @team @me\n/.github/ @me\n"},
 			{current: "/.github/ @me\n/contract/ @me\n", name: "already owner", want: "/.github/ @me\n/contract/ @me\n"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				got, err := addOwner("@me", "/.github/", "/contract/")([]byte(tc.current))
+				modules := tc.modules
+				if modules == nil {
+					modules = []string{"."}
+				}
+				got, err := addOwner("@me", ownedPaths(modules)...)([]byte(tc.current))
 				if err != nil || string(got) != tc.want {
 					t.Fatalf("addOwner = %q, %v; want %q", got, err, tc.want)
 				}

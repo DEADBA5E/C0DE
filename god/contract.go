@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -24,21 +25,20 @@ func contractCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	return writeContracts(root, contractDir, args[0] == "check")
+	return writeContracts(root, args[0] == "check")
 }
 
-func generateContracts(root string) (map[string][]byte, error) {
-	tests, err := spec.GenerateContract(root)
+func contractPath(module string) string { return path.Join(module, "contract") }
+
+func generateContracts(root string) (map[string]map[string][]byte, error) {
+	tests, err := spec.GenerateContracts(root)
 	if err != nil {
 		return nil, err
 	}
-	contracts := map[string][]byte{"tests.txt": tests}
-	modules, err := workspace.Modules(root)
-	if err != nil {
-		return nil, err
-	}
-	for _, module := range modules {
-		if err := moduleContracts(root, module, contracts); err != nil {
+	contracts := map[string]map[string][]byte{}
+	for module, data := range tests {
+		contracts[module] = map[string][]byte{"tests.txt": data}
+		if err := moduleContracts(root, module, contracts[module]); err != nil {
 			return nil, err
 		}
 	}
@@ -66,53 +66,64 @@ func moduleContracts(root, module string, contracts map[string][]byte) error {
 	return nil
 }
 
-func writeContracts(root, dir string, diff bool) error {
-	contracts, err := generateContracts(root)
+func writeContracts(root string, diff bool) error {
+	generated, err := generateContracts(root)
 	if err != nil {
 		return errors.Wrap(err, "contract")
 	}
-	names := slices.Sorted(maps.Keys(contracts))
-	orphans, err := orphaned(dir, contracts)
-	if err != nil {
-		return err
-	}
-	if !diff {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
-		for _, name := range names {
-			if err := write(filepath.Join(dir, name), contracts[name], 0o644); err != nil {
-				return err
-			}
-		}
-		for _, path := range orphans {
-			if err := os.Remove(path); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
 	var stale bool
-	for _, path := range orphans {
-		fmt.Fprintf(os.Stderr, "contract: %s is no longer generated; run god contract generate to remove it\n", path)
-		stale = true
-	}
-	for _, name := range names {
-		path := filepath.Join(dir, name)
-		patch, err := spec.DiffContract(path, contracts[name])
+	for _, module := range slices.Sorted(maps.Keys(generated)) {
+		moduleStale, err := writeModuleContracts(contractPath(module), generated[module], diff)
 		if err != nil {
 			return err
 		}
-		if patch != nil {
-			stdout.Write(patch)
-			fmt.Fprintf(os.Stderr, "contract: %s is stale; run god contract generate and review the diff\n", path)
-			stale = true
-		}
+		stale = stale || moduleStale
 	}
 	if stale {
 		return exitCode(1)
 	}
 	return nil
+}
+
+func writeModuleContracts(dir string, contracts map[string][]byte, diff bool) (bool, error) {
+	names := slices.Sorted(maps.Keys(contracts))
+	orphans, err := orphaned(dir, contracts)
+	if err != nil {
+		return false, err
+	}
+	if !diff {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return false, err
+		}
+		for _, file := range names {
+			if err := write(filepath.Join(dir, file), contracts[file], 0o644); err != nil {
+				return false, err
+			}
+		}
+		for _, orphan := range orphans {
+			if err := os.Remove(orphan); err != nil {
+				return false, err
+			}
+		}
+		return false, nil
+	}
+	var stale bool
+	for _, orphan := range orphans {
+		fmt.Fprintf(os.Stderr, "contract: %s is no longer generated; run god contract generate to remove it\n", orphan)
+		stale = true
+	}
+	for _, file := range names {
+		patch, err := spec.DiffContract(filepath.Join(dir, file), contracts[file])
+		if err != nil {
+			return false, err
+		}
+		if patch != nil {
+			stdout.Write(patch)
+			fmt.Fprintf(os.Stderr, "contract: %s is stale; run god contract generate and review the diff\n", filepath.Join(dir, file))
+			stale = true
+		}
+	}
+	return stale, nil
 }
 
 func orphaned(dir string, contracts map[string][]byte) ([]string, error) {

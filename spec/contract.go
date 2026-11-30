@@ -95,9 +95,12 @@ func contractDepth(line string) int {
 	return (len(line) - len(strings.TrimLeft(line, " "))) / len(indent)
 }
 
-func GenerateContract(dir string) ([]byte, error) {
+func GenerateContracts(dir string) (map[string][]byte, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
+		return nil, err
+	}
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
 		return nil, err
 	}
 	modules, err := workspace.Modules(dir)
@@ -117,7 +120,7 @@ func GenerateContract(dir string) ([]byte, error) {
 		env = append(env, setting)
 	}
 	loaded, err := packages.Load(&packages.Config{
-		Dir: dir, Env: env, Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
+		Dir: dir, Env: env, Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps | packages.NeedModule,
 		Tests: true,
 	}, patterns...)
 	if err != nil {
@@ -133,7 +136,10 @@ func GenerateContract(dir string) ([]byte, error) {
 		slices.Sort(loadErrors)
 		return nil, errors.Newf("load workspace: %s", strings.Join(loadErrors, "\n"))
 	}
-	var specs []PackageSpec
+	specs := map[string][]PackageSpec{}
+	for _, module := range modules {
+		specs[module] = nil
+	}
 	for _, pkg := range loaded {
 		// ! Test variants cover the package and its external _test package; skip synthetic test mains.
 		if strings.HasSuffix(pkg.PkgPath, ".test") {
@@ -144,17 +150,44 @@ func GenerateContract(dir string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(tests) != 0 {
-			specs = append(specs, PackageSpec{pkg.PkgPath, tests})
+		if len(tests) == 0 {
+			continue
 		}
-	}
-	slices.SortFunc(specs, func(a, b PackageSpec) int { return strings.Compare(a.Path, b.Path) })
-	for i := 1; i < len(specs); i++ {
-		if specs[i-1].Path == specs[i].Path {
-			return nil, errors.Newf("duplicate package %s", specs[i].Path)
+		module, err := packageModule(dir, pkg)
+		if err != nil {
+			return nil, err
 		}
+		if _, ok := specs[module]; !ok {
+			return nil, errors.Newf("package %s is in module %s, which is not in the workspace", pkg.PkgPath, module)
+		}
+		specs[module] = append(specs[module], PackageSpec{pkg.PkgPath, tests})
 	}
-	return FormatContract(specs), nil
+	contracts := map[string][]byte{}
+	for module, packageSpecs := range specs {
+		slices.SortFunc(packageSpecs, func(a, b PackageSpec) int { return strings.Compare(a.Path, b.Path) })
+		for i := 1; i < len(packageSpecs); i++ {
+			if packageSpecs[i-1].Path == packageSpecs[i].Path {
+				return nil, errors.Newf("duplicate package %s", packageSpecs[i].Path)
+			}
+		}
+		contracts[module] = FormatContract(packageSpecs)
+	}
+	return contracts, nil
+}
+
+func packageModule(dir string, pkg *packages.Package) (string, error) {
+	if pkg.Module == nil {
+		return "", errors.Newf("package %s is in no workspace module", pkg.PkgPath)
+	}
+	moduleDir, err := filepath.EvalSymlinks(pkg.Module.Dir)
+	if err != nil {
+		return "", err
+	}
+	module, err := filepath.Rel(dir, moduleDir)
+	if err != nil {
+		return "", err
+	}
+	return filepath.ToSlash(module), nil
 }
 
 func DiffContract(path string, generated []byte) ([]byte, error) {

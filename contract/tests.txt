@@ -3,98 +3,6 @@ github.com/DEADBA5E/C0DE/apitypes_test
   TestAnalyzer
     fixtures [slow]
       handlers
-github.com/DEADBA5E/C0DE/app/api_test
-  TestTasks
-    pages
-      default limit
-      first page
-      last page
-      limit over max
-      max limit
-      middle page
-      past the end
-      zero limit
-    requests
-      create
-      create blank title
-      create empty title
-      delete
-      delete missing
-      get
-      get missing
-      list
-      update
-      update blank title
-      update missing
-    update
-      both
-      done keeps title
-      empty keeps both
-      title keeps done
-github.com/DEADBA5E/C0DE/app/db_test
-  TestConnect
-    settings
-      file
-      memory
-      with query
-  TestOpen
-    migrations
-      database from before migrations
-      new database
-      reopened database
-  TestTime
-    storage
-      converts to UTC
-      truncates to milliseconds
-      whole seconds
-github.com/DEADBA5E/C0DE/app/tasks_test
-  TestPage
-    limits
-      max
-      one
-      over max
-      zero
-  TestService
-    operations
-      create
-      create empty title
-      create long title
-      create longest title
-      delete
-      delete missing
-      get
-      get missing
-      update
-      update empty title
-      update missing
-  TestTitleLimit
-    schema tags
-      create
-      update
-github.com/DEADBA5E/C0DE/app/ui
-  TestBrowser
-    todo [slow]
-      add, complete and delete
-      task added through the API appears
-  TestConfirmDelete
-    answers
-      delete
-      dismissed
-      keep
-      missing
-  TestPage
-    render
-      done task
-      empty
-      tasks
-    routes
-      API docs
-      OpenAPI spec
-      task list
-      todo page
-  TestToolInputs
-    title limit
-      edit task
 github.com/DEADBA5E/C0DE/comment_test
   TestAnalyzer
     fixtures [slow]
@@ -165,6 +73,7 @@ github.com/DEADBA5E/C0DE/god
     check
       all
       body and trailer
+      contract command is not a contract
       contract trailer
       empty
       empty contract trailer
@@ -174,6 +83,7 @@ github.com/DEADBA5E/C0DE/god
       long title
       long url allowed
       missing contract trailer
+      missing nested module contract trailer
       no area
       no blank line
       period
@@ -229,17 +139,23 @@ github.com/DEADBA5E/C0DE/god
     verify [slow]
       added api needs approval
       added schema needs approval
+      added tests in two modules need no approval
       added tests need no approval
       approval carries to later commits
       approval from another base
       approval of other contents
       approvals off without signers on the base
       approved contract
+      approved nested module schema
       approved workflow change
       change adds its own signer
       contract change needs approval
+      contract command is not a contract
       explicit base uses merge base
+      module dropped from go.work keeps its contract protected
+      nested module schema needs approval
       new group over old tests needs approval
+      removed nested module test needs approval
       review narrower than base
       reviewed without contract change
       signature for other contents
@@ -321,6 +237,7 @@ github.com/DEADBA5E/C0DE/god
       already owner
       joins existing owners
       missing
+      nested module
     gitignore
       complete
       missing
@@ -488,6 +405,7 @@ github.com/DEADBA5E/C0DE/spec_test
       group without cases
       slow
       test without groups
+    modules [slow]
   TestDiffContract
     comparison
       added case section

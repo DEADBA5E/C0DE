@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -37,8 +38,8 @@ func (a approval) payload() string {
 	return fmt.Sprintf("god contract approval\ncontract %s\nfrom %s\nby %s\nat %s\n", a.Contract, a.From, a.By, a.At.UTC().Format(time.RFC3339))
 }
 
-func readApproval(sha string) (*approval, error) {
-	tree, err := contractTree(sha)
+func readApproval(sha string, paths []string) (*approval, error) {
+	tree, err := contractTree(sha, paths)
 	if err != nil {
 		return nil, err
 	}
@@ -50,16 +51,16 @@ func readApproval(sha string) (*approval, error) {
 	return &a, nil
 }
 
-func trustedApproval(sha, base, tip string) (*approval, error) {
-	a, err := readApproval(sha)
+func trustedApproval(sha, base, tip string, paths []string) (*approval, error) {
+	a, err := readApproval(sha, paths)
 	if err != nil || a == nil {
 		return nil, err
 	}
-	tree, err := contractTree(sha)
+	tree, err := contractTree(sha, paths)
 	if err != nil {
 		return nil, err
 	}
-	from, err := contractTree(base)
+	from, err := contractTree(base, paths)
 	if err != nil {
 		return nil, err
 	}
@@ -79,8 +80,6 @@ func trustedApproval(sha, base, tip string) (*approval, error) {
 	return a, nil
 }
 
-const testsContract = "contract/tests.txt"
-
 func needsApproval(base, sha, tip string) (bool, string, error) {
 	if tip == "" {
 		return false, "approvals are off: no base branch", nil
@@ -92,36 +91,43 @@ func needsApproval(base, sha, tip string) (bool, string, error) {
 	if listed == "" {
 		return false, "approvals are off: the base has no " + signersFile, nil
 	}
-	paths, err := git(append([]string{"diff", "--name-only", "--no-renames", base, sha, "--"}, protectedPaths...)...)
+	dirs, err := contractDirs(base, sha)
 	if err != nil {
 		return false, "", err
 	}
-	if paths != testsContract {
-		return true, "", nil
-	}
-	before, err := contractAt(base)
+	diff, err := git(append([]string{"diff", "--name-only", "--no-renames", base, sha, "--"}, append(slices.Clone(trustPaths), dirs...)...)...)
 	if err != nil {
 		return false, "", err
 	}
-	after, err := contractAt(sha)
-	if err != nil {
-		return false, "", err
-	}
-	kept := testNames(after)
-	for name := range testNames(before) {
-		if !kept[name] {
+	files := strings.Split(diff, "\n")
+	for _, file := range files {
+		if path.Base(file) != "tests.txt" || !slices.Contains(dirs, path.Dir(file)) {
 			return true, "", nil
 		}
+		before, err := fileAt(base, file)
+		if err != nil {
+			return false, "", err
+		}
+		after, err := fileAt(sha, file)
+		if err != nil {
+			return false, "", err
+		}
+		kept := testNames(after)
+		for name := range testNames(before) {
+			if !kept[name] {
+				return true, "", nil
+			}
+		}
 	}
-	return false, "only new tests in " + testsContract, nil
+	return false, "only new tests in " + strings.Join(files, ", "), nil
 }
 
-func contractAt(rev string) (string, error) {
-	listed, err := git("ls-tree", "--name-only", rev, "--", testsContract)
+func fileAt(rev, file string) (string, error) {
+	listed, err := git("ls-tree", "--name-only", rev, "--", file)
 	if err != nil || listed == "" {
 		return "", err
 	}
-	return git("show", rev+":"+testsContract)
+	return git("show", rev+":"+file)
 }
 
 func testNames(contract string) map[string]bool {
@@ -322,7 +328,11 @@ func (p pending) id() string {
 }
 
 func protectedDiff(color, base, sha string) (string, error) {
-	return git(append([]string{"diff", color, "--text", "--no-textconv", "--no-ext-diff", "--no-renames", "--full-index", base, sha, "--"}, protectedPaths...)...)
+	paths, err := protectedPaths(base, sha)
+	if err != nil {
+		return "", err
+	}
+	return git(append([]string{"diff", color, "--text", "--no-textconv", "--no-ext-diff", "--no-renames", "--full-index", base, sha, "--"}, paths...)...)
 }
 
 func pendingApproval(rev, baseFlag string) (pending, error) {
@@ -348,11 +358,15 @@ func pendingApproval(rev, baseFlag string) (pending, error) {
 	if diff == "" {
 		return pending{}, errors.Newf("no changes to contract/ or the trust files between %.12s and %.12s", base, sha)
 	}
-	contract, err := contractTree(sha)
+	paths, err := protectedPaths(base, sha)
 	if err != nil {
 		return pending{}, err
 	}
-	from, err := contractTree(base)
+	contract, err := contractTree(sha, paths)
+	if err != nil {
+		return pending{}, err
+	}
+	from, err := contractTree(base, paths)
 	if err != nil {
 		return pending{}, err
 	}

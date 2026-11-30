@@ -2,8 +2,10 @@ package spec_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -92,10 +94,11 @@ func TestContract(t *testing.T) {
 		}
 		dir := t.TempDir()
 		writeFixture(t, dir, contractSource)
-		before, err := spec.GenerateContract(dir)
+		generated, err := spec.GenerateContracts(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
+		before := generated["sample"]
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
@@ -106,7 +109,8 @@ func TestContract(t *testing.T) {
 				}
 				source += "\nfunc stringsName() string { return \"dynamic\" }\n"
 				writeFixture(t, dir, source)
-				after, err := spec.GenerateContract(dir)
+				generated, err := spec.GenerateContracts(dir)
+				after := generated["sample"]
 				if tc.wantError != "" {
 					if err == nil || !strings.Contains(err.Error(), tc.wantError) {
 						t.Fatalf("error = %v; want %q", err, tc.wantError)
@@ -123,6 +127,42 @@ func TestContract(t *testing.T) {
 					t.Fatalf("changed = %v; want %v\nbefore: %s\nafter: %s", changed, tc.changed, before, after)
 				}
 			})
+		}
+	})
+	t.Run("modules", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("loads packages")
+		}
+		dir := t.TempDir()
+		test := "package %s\n\nimport \"testing\"\n\nfunc Test%s(t *testing.T) {\n\tt.Run(\"group\", func(t *testing.T) {})\n}\n"
+		for path, content := range map[string]string{
+			"a/a_test.go":  fmt.Sprintf(test, "a", "A"),
+			"a/go.mod":     "module example.com/a\ngo 1.27.3\n",
+			"b/b_test.go":  fmt.Sprintf(test, "b", "B"),
+			"b/go.mod":     "module example.com/b\ngo 1.27.3\n",
+			"empty/go.mod": "module example.com/empty\ngo 1.27.3\n",
+			"empty/x.go":   "package empty\n",
+			"go.work":      "go 1.27.3\nuse (\n\t./a\n\t./b\n\t./empty\n)\n",
+		} {
+			filename := filepath.Join(dir, path)
+			if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filename, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		generated, err := spec.GenerateContracts(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]string{}
+		for module, contract := range generated {
+			got[module] = strings.TrimPrefix(string(contract), spec.Header)
+		}
+		want := map[string]string{"a": "example.com/a\n  TestA\n    group\n", "b": "example.com/b\n  TestB\n    group\n", "empty": ""}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("contracts = %q; want %q", got, want)
 		}
 	})
 	t.Run("format", func(t *testing.T) {
