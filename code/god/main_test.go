@@ -2,10 +2,13 @@ package god
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/cockroachdb/errors"
 )
 
 func TestGoArgs(t *testing.T) {
@@ -26,6 +29,7 @@ func TestGoArgs(t *testing.T) {
 			{args: []string{"-o", "./x", "-v", "./code/spec"}, command: "test", name: "flag value path then package", want: []string{"test", "-o", "./x", "-v", "./code/spec"}},
 			{args: []string{"-coverprofile=./c.out"}, command: "test", name: "equals flag value", want: []string{"test", "-coverprofile=./c.out", "./...", "./code/..."}},
 			{args: []string{"github.com/DEADBA5E/tools/code/spec"}, command: "vet", name: "module path package", want: []string{"vet", "github.com/DEADBA5E/tools/code/spec"}},
+			{args: []string{"-memprofilerate", "1"}, command: "test", name: "profile rate", want: []string{"test", "-memprofilerate", "1", "./...", "./code/..."}},
 			{args: []string{"-vet", "off"}, command: "test", name: "vet value", want: []string{"test", "-vet", "off", "./...", "./code/..."}},
 			{args: []string{"dead"}, command: "test", name: "module without dots", want: []string{"test", "dead"}},
 			{args: []string{"-v"}, command: "vet", defaults: []string{"-vettool=/bin/god"}, name: "tool defaults first", want: []string{"vet", "-vettool=/bin/god", "-v", "./...", "./code/..."}},
@@ -89,6 +93,7 @@ func TestFindTool(t *testing.T) {
 			{modules: map[string]string{".": "module example.com/app\n\ntool " + defaultTool + "\n"}, name: "pinned god", want: godTool{pkg: defaultTool}},
 			{modules: map[string]string{".": "module example.com/app\n\ntool example.com/app/cmd/god\n"}, name: "own god", want: godTool{local: true, module: ".", pkg: "example.com/app/cmd/god"}},
 			{modules: map[string]string{".": "module example.com/app\n"}, name: "no tool", want: godTool{pkg: defaultTool}},
+			{modules: map[string]string{".": "module example.com/app\n", "tools": "module example.com/app/tools\n\ntool example.com/app/tools/cmd/god\n"}, name: "nested module", want: godTool{local: true, module: "tools", pkg: "example.com/app/tools/cmd/god"}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -107,6 +112,58 @@ func TestFindTool(t *testing.T) {
 				got, err := findTool(dirs)
 				if err != nil || got != tc.want {
 					t.Fatalf("findTool = %+v, %v; want %+v", got, err, tc.want)
+				}
+			})
+		}
+	})
+}
+
+func TestRunSource(t *testing.T) {
+	t.Run("rebuild", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("runs go build")
+		}
+		tests := []struct {
+			args []string
+			name string
+			want int
+		}{
+			{name: "no arguments"},
+			{args: []string{"vet", "-v"}, name: "exit code", want: 2},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Chdir(t.TempDir())
+				t.Setenv("GOWORK", "off")
+				t.Setenv("GOFLAGS", "")
+				files := map[string]string{
+					"cmd/god/main.go": "package main\n\nimport \"os\"\n\nfunc main() {\n\tos.WriteFile(\"env\", []byte(os.Getenv(\"GOD_SOURCE\")), 0o644)\n\tos.Exit(len(os.Args) - 1)\n}\n",
+					"go.mod":          "module example.com/app\n\ngo 1.27\n",
+				}
+				for name, content := range files {
+					if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(name, []byte(content), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				err := runSource(godTool{local: true, module: ".", pkg: "example.com/app/cmd/god"}, tc.args)
+				code := 0
+				var exit *exec.ExitError
+				if errors.As(err, &exit) {
+					code = exit.ExitCode()
+				} else if err != nil {
+					t.Fatal(err)
+				}
+				if code != tc.want {
+					t.Fatalf("exit code = %d; want %d", code, tc.want)
+				}
+				if env, err := os.ReadFile("env"); err != nil || string(env) != "1" {
+					t.Fatalf("GOD_SOURCE in child = %q, %v; want \"1\"", env, err)
+				}
+				if _, err := os.Stat(toolPath("god")); err != nil {
+					t.Fatalf("bin/god not built: %v", err)
 				}
 			})
 		}

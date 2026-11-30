@@ -217,6 +217,7 @@ github.com/DEADBA5E/tools/code/god
   TestFindTool
     workspaces
       god source
+      nested module
       no tool
       own god
       pinned god
@@ -251,6 +252,7 @@ github.com/DEADBA5E/tools/code/god
       flag values
       module path package
       module without dots
+      profile rate
       tool defaults first
       verbose
       vet value
@@ -374,6 +376,10 @@ github.com/DEADBA5E/tools/code/god
       contract unapproved
       missing
       pass
+  TestRunSource
+    rebuild [slow]
+      exit code
+      no arguments
   TestShort
     flags
       absent
