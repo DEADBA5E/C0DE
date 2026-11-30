@@ -1,0 +1,30 @@
+{
+  "base": "22a9194617bea494afc5219c0aa17d6ed1dcc934",
+  "commit": "9ce216b30056c7de9761cdee0a72bf3d90b4edbe",
+  "cost_usd": 1.2095087000000002,
+  "findings": [
+    {
+      "file": "9ce216b",
+      "line": 0,
+      "message": "This one commit holds three independent slices: the tasks.Service extraction with blank-title rejection, god's gox support with its CI install, and the agent page. Splitting them would make each easier to review and revert, and the commit message already reads as three separate release notes.",
+      "severity": "advice"
+    },
+    {
+      "file": "ui/ui.go",
+      "line": 25,
+      "message": "EditTaskIn copies UpdateTaskIn's fields, including a hard-coded maxLength:\"200\". Embedding tasks.UpdateTaskIn next to ID would keep the agent's tool schema in sync if the title limit or descriptions change; as written, the two can silently drift apart.",
+      "severity": "advice"
+    },
+    {
+      "file": "ui/ui.go",
+      "line": 42,
+      "message": "Every request gets the same App and the same 'local' chat thread, and nothing checks who is connecting. Anyone who can reach -addr can read the chat history, edit or delete tasks, and spend the owner's ANTHROPIC_API_KEY or ant login. That is fine on the localhost default, but the -addr flag (or the README) should warn that the page is single-user and unauthenticated.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit moves task rules into a shared tasks.Service, adds a Doors/gox todo page with a neui Claude agent that has add, edit and delete-with-confirm tools, and teaches god to format and check .gox templates. The behavior looks correct and is tested, and the OpenAPI contract is unchanged.",
+  "tree": "bc9205e2271cf0b681142541bd3b69e7912316dc",
+  "version": 1
+}
