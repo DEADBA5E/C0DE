@@ -27,7 +27,7 @@ var commands = map[string]command{
 	"hook":     {run: hookCmd, usage: "hook <name> [args]  run a git or Claude Code hook"},
 	"hooks":    {run: hooksCmd, usage: "hooks install  point git at .githooks (commit-msg, pre-commit, pre-push, prepare-commit-msg)"},
 	"push":     {run: pushCmd, usage: "push [git push args]  push reviews, then git push (which runs the pre-push gate)"},
-	"review":   {run: reviewCmd, usage: "review [-base rev] [-model m] [-force] [rev] | review show|verify|approve [rev] | review push [remote]  agent review stored in git notes"},
+	"review":   {run: reviewCmd, usage: "review [-base rev] [-model m] [-force] [rev] | review show|verify|diff [rev] | review approve [-diff id] [rev] | review signer [-test] | review push [remote]  agent review stored in git notes"},
 	"test":     {run: test, usage: "test [go test flags] [packages]  with -short, fail tests over 100ms or packages over 2s"},
 	"vet":      {run: vet, usage: "vet [go vet flags] [packages]  standard and custom analyzers, and gofmt"},
 }

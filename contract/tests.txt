@@ -42,6 +42,14 @@ dead/code/cmd/god
       new commit cannot claim earlier areas
       reword with nothing staged
       stale marker is cleared
+  TestApprove
+    flow [slow]
+      no terminal
+      short id
+      shown diff
+      stale diff
+      terminal no
+      terminal yes
   TestColorFlag
     outputs
       pipe
@@ -247,6 +255,10 @@ dead/code/cmd/god
       slow test
       unfinished at end of stream
       verbose
+  TestSigner
+    test signature [slow]
+      allowed
+      not allowed yet
   TestSourceFiles
     kinds
       go skips gox output
