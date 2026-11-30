@@ -119,6 +119,7 @@ github.com/DEADBA5E/tools/code/god
     commit message [slow]
       amend keeps the amended commit's areas
       amend keeps the contract trailer rule
+      first commit
       new commit cannot claim earlier areas
       reword with nothing staged
       stale marker is cleared

@@ -144,7 +144,7 @@ func trailer(line string) bool {
 }
 
 func changedFiles(rev string) ([]string, error) {
-	if _, err := resolve(rev); err != nil {
+	if _, err := resolve(rev); err != nil && rev != emptyTree {
 		return nil, nil
 	}
 	out, err := git("diff", "--cached", "--name-only", "--no-renames", rev)
@@ -155,6 +155,9 @@ func changedFiles(rev string) ([]string, error) {
 }
 
 func stagedFiles() ([]string, error) {
+	if _, err := resolve("HEAD"); err != nil {
+		return changedFiles(emptyTree)
+	}
 	files, err := changedFiles("HEAD")
 	if err != nil || len(files) != 0 {
 		return files, err

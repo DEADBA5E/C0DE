@@ -228,6 +228,7 @@ func TestAmend(t *testing.T) {
 		}
 		tests := []struct {
 			amend    bool
+			first    bool
 			message  string
 			name     string
 			previous string
@@ -239,13 +240,16 @@ func TestAmend(t *testing.T) {
 			{amend: true, message: "cmd/god: reject guards\n", name: "amend keeps the contract trailer rule", previous: "contract/tests.txt", staged: "code/cmd/god/b.go", want: "Contract: why"},
 			{message: "spec: reject guards\n", name: "new commit cannot claim earlier areas", previous: "code/spec/a.go", staged: "code/cmd/god/b.go", want: "area \"spec\" is not changed"},
 			{message: "spec: reword the title\n", name: "reword with nothing staged", previous: "code/spec/a.go"},
+			{first: true, message: "spec: start\n", name: "first commit", staged: "code/spec/a.go"},
 			{message: "spec: reject guards\n", name: "stale marker is cleared", previous: "code/spec/a.go", staged: "code/cmd/god/b.go", stale: true, want: "area \"spec\" is not changed"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				commit := gitRepo(t)
-				commit(map[string]string{"README.md": "x\n"})
-				commit(map[string]string{tc.previous: "1\n"})
+				if !tc.first {
+					commit(map[string]string{"README.md": "x\n"})
+					commit(map[string]string{tc.previous: "1\n"})
+				}
 				if tc.staged != "" {
 					if err := os.MkdirAll(filepath.Dir(tc.staged), 0o755); err != nil {
 						t.Fatal(err)
