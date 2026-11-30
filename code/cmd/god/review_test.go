@@ -140,20 +140,23 @@ func TestHooks(t *testing.T) {
 			})
 		}
 	})
-	t.Run("claude edit", func(t *testing.T) {
+	t.Run("agent edits", func(t *testing.T) {
 		tests := []struct {
 			input     string
 			name      string
+			want      []string
 			wantError bool
 		}{
-			{input: `{"tool_input":{"file_path":"README.md"}}`, name: "markdown skipped"},
-			{input: `{"tool_input":{}}`, name: "no path skipped"},
+			{input: `{"tool_input":{"file_path":"api/tasks.go"}}`, name: "claude edit", want: []string{"api/tasks.go"}},
+			{input: `{"tool_input":{}}`, name: "no path"},
+			{input: `{"tool_input":{"command":"*** Begin Patch\n*** Update File: ui/page.gox\n@@\n-a\n+b\n*** Add File: db/migrations/00002_tags.sql\n+x\n*** Delete File: old.go\n*** Update File: notes.txt\n*** Move to: notes.go\n*** End Patch"}}`, name: "codex patch", want: []string{"ui/page.gox", "db/migrations/00002_tags.sql", "notes.txt", "notes.go"}},
 			{input: `nope`, name: "bad input", wantError: true},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				if err := claudeEdit(strings.NewReader(tc.input)); (err != nil) != tc.wantError {
-					t.Fatalf("error = %v; want error %v", err, tc.wantError)
+				got, err := editedPaths(strings.NewReader(tc.input))
+				if (err != nil) != tc.wantError || !reflect.DeepEqual(got, tc.want) {
+					t.Fatalf("editedPaths = %q, %v; want %q, error %v", got, err, tc.want, tc.wantError)
 				}
 			})
 		}

@@ -18,12 +18,12 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", "localhost:8090", "listen address")
+	addr := flag.String("addr", "localhost:8080", "listen address")
 	dsn := flag.String("db", "tasks.db", "SQLite database path")
 	threads := flag.String("threads", "threads.db", "SQLite database path for chat threads")
 	flag.Parse()
 	if err := run(*addr, *dsn, *threads); err != nil {
-		fmt.Fprintln(os.Stderr, "ui:", err)
+		fmt.Fprintln(os.Stderr, "server:", err)
 		os.Exit(1)
 	}
 }
@@ -49,10 +49,10 @@ func run(addr, dsn, threadsDSN string) error {
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Addr: addr, Handler: ui.New(db.New(conn), threads, provider), ReadHeaderTimeout: 10 * time.Second}
+	server := &http.Server{Addr: addr, Handler: ui.Handler(db.New(conn), threads, provider), ReadHeaderTimeout: 10 * time.Second}
 	served := make(chan error, 1)
 	go func() { served <- server.ListenAndServe() }()
-	slog.Info("serving", "url", "http://"+addr)
+	slog.Info("serving", "page", "http://"+addr, "docs", "http://"+addr+"/docs")
 	select {
 	case err := <-served:
 		return err

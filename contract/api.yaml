@@ -85,6 +85,20 @@ components:
         - title
         - updated_at
       type: object
+    TaskPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Task"
+          type: array
+        next:
+          description: pass as after to get the next page; absent on the last page
+          format: int64
+          type: integer
+      required:
+        - items
+      type: object
     UpdateTaskIn:
       additionalProperties: false
       properties:
@@ -103,16 +117,33 @@ paths:
   /tasks:
     get:
       operationId: list-tasks
+      parameters:
+        - description: return tasks with ids after this one; use the previous page's next
+          explode: false
+          in: query
+          name: after
+          schema:
+            description: return tasks with ids after this one; use the previous page's next
+            format: int64
+            minimum: 0
+            type: integer
+        - description: how many tasks to return
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: how many tasks to return
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
       responses:
         "200":
           content:
             application/json:
               schema:
-                items:
-                  $ref: "#/components/schemas/Task"
-                type:
-                  - array
-                  - "null"
+                $ref: "#/components/schemas/TaskPage"
           description: OK
         default:
           content:

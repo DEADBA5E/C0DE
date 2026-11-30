@@ -1,3 +1,4 @@
+-- +goose Up
 CREATE TABLE IF NOT EXISTS tasks (
   created_at DATETIME NOT NULL,
   done BOOLEAN NOT NULL DEFAULT FALSE,
@@ -5,3 +6,6 @@ CREATE TABLE IF NOT EXISTS tasks (
   title TEXT NOT NULL,
   updated_at DATETIME NOT NULL
 );
+
+-- +goose Down
+DROP TABLE tasks;

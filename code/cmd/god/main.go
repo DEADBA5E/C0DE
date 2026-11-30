@@ -23,8 +23,10 @@ var commands = map[string]command{
 	"build":    {run: build, usage: "build [go build flags]  compile the custom analyzer to bin/"},
 	"commits":  {run: commitsCmd, usage: "commits [-base rev] [rev]  check every commit message since the base"},
 	"contract": {run: contractCmd, usage: "contract generate|check [go build flags]  write contract/, or diff it and exit 1 if stale"},
+	"dev":      {run: devCmd, usage: "dev [-addr localhost:8080] [-db tasks.db]  run the server (todo page and API), rebuilding it on changes (air)"},
 	"fix":      {run: fix, usage: "fix [analyzer flags] [packages]  apply custom suggested fixes, then gofmt"},
-	"hook":     {run: hookCmd, usage: "hook <name> [args]  run a git or Claude Code hook"},
+	"generate": {run: generate, usage: "generate  regenerate gox templates and sqlc code"},
+	"hook":     {run: hookCmd, usage: "hook <name> [args]  run a git, Claude Code or Codex hook"},
 	"hooks":    {run: hooksCmd, usage: "hooks install  point git at .githooks (commit-msg, pre-commit, pre-push, prepare-commit-msg)"},
 	"push":     {run: pushCmd, usage: "push [git push args]  push reviews, then git push (which runs the pre-push gate)"},
 	"review":   {run: reviewCmd, usage: "review [-base rev] [-model m] [-force] [rev] | review show|verify|diff [rev] | review approve [-diff id] [rev] | review signer [-test] | review push [remote]  agent review stored in git notes"},
@@ -32,7 +34,7 @@ var commands = map[string]command{
 	"vet":      {run: vet, usage: "vet [go vet flags] [packages]  standard and custom analyzers, and gofmt"},
 }
 
-var order = []string{"build", "test", "vet", "fix", "contract", "review", "commits", "push", "hooks", "hook"}
+var order = []string{"build", "test", "vet", "fix", "generate", "dev", "contract", "review", "commits", "push", "hooks", "hook"}
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -111,7 +113,10 @@ func vet(args []string) error {
 	if err := gofmtCheck(); err != nil {
 		return err
 	}
-	return goxCmd(true)
+	if err := goxCmd(true); err != nil {
+		return err
+	}
+	return sqlcCmd(true)
 }
 
 func goFiles() ([]string, error) {
@@ -147,7 +152,7 @@ func goxCmd(check bool) error {
 	if err != nil || len(files) == 0 {
 		return err
 	}
-	gox, err := goxTool()
+	gox, err := goxRelease.path()
 	if err != nil {
 		return err
 	}
@@ -159,6 +164,27 @@ func goxCmd(check bool) error {
 		return errors.Wrap(err, "gox fmt; run god fix")
 	}
 	return errors.Wrap(execCmd(gox, append(genArgs, files...)...), "gox gen; run god fix")
+}
+
+func sqlcCmd(check bool) error {
+	configs, err := sourceFiles(func(path string) bool { return filepath.Base(path) == "sqlc.yaml" })
+	if err != nil || len(configs) == 0 {
+		return err
+	}
+	sqlc, err := sqlcRelease.path()
+	if err != nil {
+		return err
+	}
+	action := "generate"
+	if check {
+		action = "diff"
+	}
+	for _, config := range configs {
+		if err := execCmd(sqlc, action, "-f", config); err != nil {
+			return errors.Wrapf(err, "sqlc %s %s; run god fix", action, config)
+		}
+	}
+	return nil
 }
 
 func gofmtCheck() error {
@@ -177,7 +203,7 @@ func gofmtCheck() error {
 }
 
 func fix(args []string) error {
-	if err := goxCmd(false); err != nil {
+	if err := generate(nil); err != nil {
 		return err
 	}
 	if err := buildTool("deadfix", nil); err != nil {

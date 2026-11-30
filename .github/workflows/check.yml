@@ -34,4 +34,4 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - run: god vet
       - run: god contract check
-      - run: god test -short
+      - run: god test

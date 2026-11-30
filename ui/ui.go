@@ -2,14 +2,16 @@ package ui
 
 import (
 	"context"
+	"net/http"
 	"slices"
 
+	"dead/api"
 	"dead/db"
 	"dead/tasks"
 	"github.com/doors-dev/doors"
 	"github.com/doors-dev/gox"
 	"neui.dev"
-	"neui.dev/api"
+	napi "neui.dev/api"
 	"neui.dev/nekit"
 )
 
@@ -36,14 +38,18 @@ type addForm struct {
 	Title string `form:"title"`
 }
 
-func New(queries *db.Queries, threads nekit.SQLiteMessages, provider api.Provider) doors.App {
+func Handler(queries *db.Queries, threads nekit.SQLiteMessages, provider napi.Provider) http.Handler {
 	app := newApp(queries, askUser)
 	app.threads = threads
-	return doors.NewApp(func(context.Context, doors.Request) gox.Comp { return app },
+	page := doors.NewApp(func(context.Context, doors.Request) gox.Comp { return app },
 		neui.WithProvider(provider),
 		neui.WithSystemPrompt(prompt),
 		neui.WithTier(neui.TierAssistant),
 	)
+	mux := http.NewServeMux()
+	api.New(mux, app.tasks)
+	mux.Handle("/", page)
+	return mux
 }
 
 func newApp(queries *db.Queries, ask func(ctx context.Context, in nekit.AskInput) (nekit.AskOutput, error)) *App {
@@ -77,7 +83,7 @@ func (a *App) confirmDelete(ctx context.Context, in DeleteTaskIn) (tasks.Task, e
 		return tasks.Task{}, err
 	}
 	if !slices.Contains(answer.Picked, "Delete") {
-		return tasks.Task{}, api.ErrCanceledByUser
+		return tasks.Task{}, napi.ErrCanceledByUser
 	}
 	return a.tasks.Delete(ctx, in.ID)
 }

@@ -11,6 +11,12 @@ WHERE id = ?;
 SELECT * FROM tasks
 ORDER BY id;
 
+-- name: ListTasksAfter :many
+SELECT * FROM tasks
+WHERE id > ?
+ORDER BY id
+LIMIT ?;
+
 -- name: UpdateTask :one
 UPDATE tasks
 SET

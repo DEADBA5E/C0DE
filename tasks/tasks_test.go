@@ -88,6 +88,40 @@ func TestService(t *testing.T) {
 	})
 }
 
+func TestPage(t *testing.T) {
+	t.Run("limits", func(t *testing.T) {
+		tests := []struct {
+			limit     int
+			name      string
+			wantErr   error
+			wantItems int
+		}{
+			{limit: 0, name: "zero", wantErr: tasks.ErrInvalidLimit},
+			{limit: tasks.MaxPage + 1, name: "over max", wantErr: tasks.ErrInvalidLimit},
+			{limit: 1, name: "one", wantItems: 1},
+			{limit: tasks.MaxPage, name: "max", wantItems: 2},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				ctx := context.Background()
+				s, _ := newService(t)
+				for _, title := range []string{"first", "second"} {
+					if _, err := s.Create(ctx, tasks.CreateTaskIn{Title: title}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				page, err := s.Page(ctx, 0, tc.limit)
+				switch {
+				case !errors.Is(err, tc.wantErr):
+					t.Fatalf("err = %v; want %v", err, tc.wantErr)
+				case len(page.Items) != tc.wantItems:
+					t.Fatalf("items = %d; want %d", len(page.Items), tc.wantItems)
+				}
+			})
+		}
+	})
+}
+
 func TestTitleLimit(t *testing.T) {
 	t.Run("schema tags", func(t *testing.T) {
 		tests := []struct {

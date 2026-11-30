@@ -11,9 +11,13 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
-const MaxTitle = 200
+const (
+	MaxPage  = 100
+	MaxTitle = 200
+)
 
 var (
+	ErrInvalidLimit = errors.Newf("page limit must be 1 to %d", MaxPage)
 	ErrInvalidTitle = errors.Newf("task title must be 1 to %d characters", MaxTitle)
 	ErrNotFound     = errors.New("task not found")
 )
@@ -28,6 +32,11 @@ type Task struct {
 
 type CreateTaskIn struct {
 	Title string `description:"what to do" json:"title" maxLength:"200" minLength:"1"`
+}
+
+type TaskPage struct {
+	Items []Task `json:"items" nullable:"false"`
+	Next  *int64 `doc:"pass as after to get the next page; absent on the last page" json:"next,omitempty"`
 }
 
 type UpdateTaskIn struct {
@@ -50,6 +59,24 @@ func (s *Service) List(ctx context.Context) ([]Task, error) {
 		out = append(out, newTask(row))
 	}
 	return out, nil
+}
+
+func (s *Service) Page(ctx context.Context, after int64, limit int) (TaskPage, error) {
+	if limit < 1 || limit > MaxPage {
+		return TaskPage{}, ErrInvalidLimit
+	}
+	rows, err := s.Queries.ListTasksAfter(ctx, db.ListTasksAfterParams{ID: after, Limit: int64(limit + 1)})
+	if err != nil {
+		return TaskPage{}, err
+	}
+	page := TaskPage{Items: make([]Task, 0, min(len(rows), limit))}
+	for _, row := range rows[:min(len(rows), limit)] {
+		page.Items = append(page.Items, newTask(row))
+	}
+	if len(rows) > limit {
+		page.Next = &page.Items[limit-1].ID
+	}
+	return page, nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (Task, error) {
