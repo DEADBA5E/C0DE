@@ -134,12 +134,15 @@ func findTool(modules []string) (godTool, error) {
 	if len(tools) == 0 {
 		return godTool{pkg: defaultTool}, nil
 	}
+	found := godTool{pkg: tools[0]}
 	for _, dir := range modules {
-		if module := paths[dir]; tools[0] == module || strings.HasPrefix(tools[0], module+"/") {
-			return godTool{local: true, module: dir, pkg: tools[0]}, nil
+		module := paths[dir]
+		inside := tools[0] == module || strings.HasPrefix(tools[0], module+"/")
+		if inside && (!found.local || len(module) > len(paths[found.module])) {
+			found = godTool{local: true, module: dir, pkg: tools[0]}
 		}
 	}
-	return godTool{pkg: tools[0]}, nil
+	return found, nil
 }
 
 // ! Run god from the workspace's own source so edits to god or the repo's analyzers take effect without reinstalling.
@@ -355,7 +358,7 @@ func goArgs(command string, defaults, args, fallback []string) []string {
 	return append(out, fallback...)
 }
 
-var valueFlags = map[string]bool{"C": true, "asmflags": true, "bench": true, "benchtime": true, "blockprofile": true, "count": true, "covermode": true, "coverpkg": true, "coverprofile": true, "cpu": true, "cpuprofile": true, "exec": true, "fixtool": true, "fuzz": true, "fuzztime": true, "gccgoflags": true, "gcflags": true, "ldflags": true, "list": true, "memprofile": true, "mod": true, "modfile": true, "mutexprofile": true, "o": true, "outputdir": true, "overlay": true, "p": true, "parallel": true, "pgo": true, "pkgdir": true, "run": true, "shuffle": true, "skip": true, "tags": true, "timeout": true, "toolexec": true, "trace": true, "vet": true, "vettool": true}
+var valueFlags = map[string]bool{"C": true, "asmflags": true, "bench": true, "benchtime": true, "blockprofile": true, "blockprofilerate": true, "buildmode": true, "compiler": true, "count": true, "covermode": true, "coverpkg": true, "coverprofile": true, "cpu": true, "cpuprofile": true, "exec": true, "fixtool": true, "fuzz": true, "fuzzminimizetime": true, "fuzztime": true, "gccgoflags": true, "gcflags": true, "installsuffix": true, "ldflags": true, "list": true, "memprofile": true, "memprofilerate": true, "mod": true, "modfile": true, "mutexprofile": true, "mutexprofilefraction": true, "o": true, "outputdir": true, "overlay": true, "p": true, "parallel": true, "pgo": true, "pkgdir": true, "run": true, "shuffle": true, "skip": true, "tags": true, "timeout": true, "toolexec": true, "trace": true, "vet": true, "vettool": true}
 
 func takesValue(arg string) bool {
 	return valueFlags[strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")]

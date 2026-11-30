@@ -47,6 +47,7 @@ func TestContract(t *testing.T) {
 		}
 		tests := []struct {
 			changed     bool
+			contract    string
 			name        string
 			old         string
 			replacement string
@@ -83,16 +84,22 @@ func TestContract(t *testing.T) {
 			{name: "dynamic", old: `"alpha"`, replacement: `stringsName()`, wantError: "constant string"},
 			{name: "mutation", old: `for _, tc := range tests`, replacement: `tests[0].name = "changed"; for _, tc := range tests`, wantError: "no mutations or aliases"},
 			{name: "conditional", old: `t.Run(tc.name, func(t *testing.T) { t.Log(tc.input) })`, replacement: `if tc.input > 0 { t.Run(tc.name, func(t *testing.T) {}) }`, wantError: "cases must run unconditionally"},
+			{changed: true, contract: "TestExample\n    group\n", name: "single case group", old: `tests := []struct{name string; input int}{{"beta", 2}, {"alpha", 1}}
+  for _, tc := range tests {
+   t.Run(tc.name, func(t *testing.T) { t.Log(tc.input) })
+  }`, replacement: `t.Log("one case")`},
 			{name: "computed table", old: `[]struct{name string; input int}{{"beta", 2}, {"alpha", 1}}`, replacement: `make([]struct{name string; input int}, 1)`, wantError: "computed tables"},
+		}
+		dir := t.TempDir()
+		writeFixture(t, dir, contractSource)
+		before, err := spec.GenerateContract(dir)
+		if err != nil {
+			t.Fatal(err)
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
 				dir := t.TempDir()
-				writeFixture(t, dir, contractSource)
-				before, err := spec.GenerateContract(dir)
-				if err != nil {
-					t.Fatal(err)
-				}
 				source := contractSource
 				if tc.old != "" {
 					source = strings.Replace(source, tc.old, tc.replacement, 1)
@@ -108,6 +115,9 @@ func TestContract(t *testing.T) {
 				}
 				if err != nil {
 					t.Fatal(err)
+				}
+				if tc.contract != "" && !strings.HasSuffix(string(after), tc.contract) {
+					t.Fatalf("contract = %q; want it to end with %q", after, tc.contract)
 				}
 				if changed := !bytes.Equal(before, after); changed != tc.changed {
 					t.Fatalf("changed = %v; want %v\nbefore: %s\nafter: %s", changed, tc.changed, before, after)

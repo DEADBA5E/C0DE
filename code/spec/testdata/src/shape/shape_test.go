@@ -19,9 +19,12 @@ func TestFlat(t *testing.T) { // want "tests must contain group subtests"
 	t.Log("flat")
 }
 
-func TestMissingCases(t *testing.T) {
-	t.Run("group", func(t *testing.T) { // want "groups must contain table-driven case subtests"
-		t.Log("flat group")
+func TestSingleCase(t *testing.T) {
+	t.Run("group", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow")
+		}
+		t.Log("one case")
 	})
 }
 
