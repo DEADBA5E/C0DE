@@ -1,0 +1,11 @@
+{
+  "base": "de7068ad77eb8cd180179a91e787fed910d41d13",
+  "commit": "3e9f1b68131f615184067a7af5ac6c4a961c4cec",
+  "cost_usd": 0.5272288,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "This change merges cmd/api and cmd/ui into one cmd/server on :8080. The page and the API share one tasks.Service, so the OnChange hook updates open pages when the API changes a task, and god dev now takes -addr. It is sound and tested; the tests.txt contract change matches the new route and browser tests.",
+  "tree": "5ccb0fc631d6529ccd47623e78574bdaa77916f7",
+  "version": 1
+}
