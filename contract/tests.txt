@@ -115,6 +115,12 @@ dead/code/cmd/god
       generate
       missing
       unknown
+  TestExtract
+    archives
+      bare name
+      checksum mismatch
+      no binary
+      release layout
   TestGate
     verify [slow]
       approval carries to later commits
@@ -147,16 +153,6 @@ dead/code/cmd/god
       module path package
       tool defaults first
       verbose
-  TestGoxBinary
-    archives
-      bare name
-      checksum mismatch
-      no binary
-      release layout
-  TestGoxTool
-    cache
-      downloads once
-      uses the cached binary
   TestHooks
     claude edit
       bad input
@@ -212,6 +208,10 @@ dead/code/cmd/god
       branch remote
       origin fallback
       push default wins
+  TestRelease
+    cache
+      downloads once
+      uses the cached binary
   TestReview
     coverage
       narrower than whole history
@@ -361,6 +361,10 @@ dead/db_test
       file
       memory
       with query
+  TestOpen
+    migrations
+      new database
+      reopened database
   TestTime
     storage
       converts to UTC

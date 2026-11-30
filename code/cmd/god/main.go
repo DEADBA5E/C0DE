@@ -111,7 +111,10 @@ func vet(args []string) error {
 	if err := gofmtCheck(); err != nil {
 		return err
 	}
-	return goxCmd(true)
+	if err := goxCmd(true); err != nil {
+		return err
+	}
+	return sqlcCmd(true)
 }
 
 func goFiles() ([]string, error) {
@@ -147,7 +150,7 @@ func goxCmd(check bool) error {
 	if err != nil || len(files) == 0 {
 		return err
 	}
-	gox, err := goxTool()
+	gox, err := goxRelease.path()
 	if err != nil {
 		return err
 	}
@@ -159,6 +162,27 @@ func goxCmd(check bool) error {
 		return errors.Wrap(err, "gox fmt; run god fix")
 	}
 	return errors.Wrap(execCmd(gox, append(genArgs, files...)...), "gox gen; run god fix")
+}
+
+func sqlcCmd(check bool) error {
+	configs, err := sourceFiles(func(path string) bool { return filepath.Base(path) == "sqlc.yaml" })
+	if err != nil || len(configs) == 0 {
+		return err
+	}
+	sqlc, err := sqlcRelease.path()
+	if err != nil {
+		return err
+	}
+	action := "generate"
+	if check {
+		action = "diff"
+	}
+	for _, config := range configs {
+		if err := execCmd(sqlc, action, "-f", config); err != nil {
+			return errors.Wrapf(err, "sqlc %s %s; run god fix", action, config)
+		}
+	}
+	return nil
 }
 
 func gofmtCheck() error {
@@ -178,6 +202,9 @@ func gofmtCheck() error {
 
 func fix(args []string) error {
 	if err := goxCmd(false); err != nil {
+		return err
+	}
+	if err := sqlcCmd(false); err != nil {
 		return err
 	}
 	if err := buildTool("deadfix", nil); err != nil {

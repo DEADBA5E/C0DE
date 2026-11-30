@@ -32,7 +32,7 @@ func tarball(t *testing.T, name, content string) ([]byte, string) {
 	return buf.Bytes(), hex.EncodeToString(sum[:])
 }
 
-func TestGoxBinary(t *testing.T) {
+func TestExtract(t *testing.T) {
 	t.Run("archives", func(t *testing.T) {
 		tests := []struct {
 			badSum  bool
@@ -51,7 +51,7 @@ func TestGoxBinary(t *testing.T) {
 				if tc.badSum {
 					sum = strings.Repeat("0", len(sum))
 				}
-				got, err := goxBinary(archive, sum)
+				got, err := extract(archive, sum, "gox")
 				switch {
 				case tc.wantErr != "":
 					if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
@@ -67,7 +67,7 @@ func TestGoxBinary(t *testing.T) {
 	})
 }
 
-func TestGoxTool(t *testing.T) {
+func TestRelease(t *testing.T) {
 	t.Run("cache", func(t *testing.T) {
 		tests := []struct {
 			cached        bool
@@ -81,14 +81,14 @@ func TestGoxTool(t *testing.T) {
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				platform := runtime.GOOS + "_" + runtime.GOARCH
-				if _, ok := goxSHA256[platform]; !ok {
+				if _, ok := goxRelease.sha256[platform]; !ok {
 					t.Skip("no gox release for " + platform)
 				}
 				t.Chdir(t.TempDir())
 				archive, sum := tarball(t, "./gox", "binary")
-				savedSum, savedDownload := goxSHA256[platform], download
-				t.Cleanup(func() { goxSHA256[platform], download = savedSum, savedDownload })
-				goxSHA256[platform] = sum
+				savedSum, savedDownload := goxRelease.sha256[platform], download
+				t.Cleanup(func() { goxRelease.sha256[platform], download = savedSum, savedDownload })
+				goxRelease.sha256[platform] = sum
 				downloads := 0
 				download = func(string) ([]byte, error) {
 					downloads++
@@ -98,11 +98,11 @@ func TestGoxTool(t *testing.T) {
 					if err := os.MkdirAll("bin", 0o755); err != nil {
 						t.Fatal(err)
 					}
-					if err := os.WriteFile(toolPath("gox-"+goxVersion), []byte("cached"), 0o755); err != nil {
+					if err := os.WriteFile(toolPath("gox-"+goxRelease.version), []byte("cached"), 0o755); err != nil {
 						t.Fatal(err)
 					}
 				}
-				tool, err := goxTool()
+				tool, err := goxRelease.path()
 				if err != nil {
 					t.Fatal(err)
 				}
