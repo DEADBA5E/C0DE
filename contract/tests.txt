@@ -264,6 +264,23 @@ github.com/DEADBA5E/tools/code/cmd/god
       staged only
       unstaged change
       untracked
+  TestInit
+    agent hooks
+      already installed
+      keeps other settings
+      missing
+    agents
+      appends
+      missing
+      replaces
+    check [slow]
+      edited agents section
+      edited workflow
+      fresh
+    gitignore
+      complete
+      missing
+      partial
   TestIsVetTool
     arguments
       command

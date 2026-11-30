@@ -29,6 +29,16 @@ god dev           # todo page and API on localhost:8080 (docs at /docs), rebuilt
 
 On first use, god downloads its pinned helpers (gox, sqlc) to `bin/`. The todo page's agent uses `ANTHROPIC_API_KEY` if it's set, otherwise your `ant auth login` session.
 
+## Use in another repo
+
+```sh
+go get -tool github.com/DEADBA5E/tools/code/cmd/god@latest
+go install tool
+god init          # hooks, agent settings, CI workflows, AGENTS.md section, .gitignore lines
+```
+
+`god vet` fails when those files drift from what god writes; rerun `god init` after upgrading god. Make `check` and `gate` required checks on your main branch, and add approvers to `.github/allowed_signers` (see [doc/code.md](doc/code.md)).
+
 ## Commands
 
 ```sh

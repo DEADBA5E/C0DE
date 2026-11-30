@@ -23,6 +23,9 @@ const (
 	notesRef        = "refs/notes/god-review"
 )
 
+//go:embed checklist.md
+var defaultChecklist string
+
 //go:embed review.md
 var instructions string
 
@@ -269,12 +272,15 @@ func runReviewer(sha, base, model string) (*note, error) {
 	cmd := exec.Command("claude", args...)
 	cmd.Dir = worktree
 	cmd.Env = append(os.Environ(), "GOD_REVIEW=1")
-	questions, _ := git("show", sha+":"+checklist)
+	questions, source := defaultChecklist, "built into god"
+	if custom, err := git("show", sha+":"+checklist); err == nil {
+		questions, source = custom, checklist
+	}
 	messages, err := commitMessages(base, sha)
 	if err != nil {
 		return nil, err
 	}
-	cmd.Stdin = strings.NewReader(prompt(sha, base, questions, messages, diff))
+	cmd.Stdin = strings.NewReader(prompt(sha, base, source, questions, messages, diff))
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
@@ -296,7 +302,7 @@ func commitMessages(base, sha string) (string, error) {
 	return git("log", "--format=%B%n---", revs)
 }
 
-func prompt(sha, base, questions, messages, diff string) string {
+func prompt(sha, base, source, questions, messages, diff string) string {
 	if len(diff) > maxDiffBytes {
 		diff = diff[:maxDiffBytes] + "\n[diff truncated; read the changed files directly]\n"
 	}
@@ -304,7 +310,7 @@ func prompt(sha, base, questions, messages, diff string) string {
 	fmt.Fprintf(&b, "Review commit %s against base %s. The working directory is a checkout of the commit.\n\n", sha, base)
 	b.WriteString(instructions)
 	if questions != "" {
-		fmt.Fprintf(&b, "\n# Checklist (%s)\n\n%s\n", checklist, questions)
+		fmt.Fprintf(&b, "\n# Checklist (%s)\n\n%s\n", source, questions)
 	}
 	if messages != "" {
 		fmt.Fprintf(&b, "\n# Commit messages\n\n```\n%s\n```\n", messages)

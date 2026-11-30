@@ -31,13 +31,14 @@ var commands = map[string]command{
 	"generate": {run: generate, usage: "generate  run the code generators the repo uses (gox templates, sqlc)"},
 	"hook":     {run: hookCmd, usage: "hook <name> [args]  run a git, Claude Code or Codex hook"},
 	"hooks":    {run: hooksCmd, usage: "hooks install  point git at .githooks (commit-msg, pre-commit, pre-push, prepare-commit-msg)"},
+	"init":     {run: initCmd, usage: "init [-check]  write or update the git hooks, agent hook settings, CI workflows, AGENTS.md section and .gitignore lines god needs; -check reports drift"},
 	"push":     {run: pushCmd, usage: "push [git push args]  push reviews, then git push (which runs the pre-push gate)"},
 	"review":   {run: reviewCmd, usage: "review [-base rev] [-model m] [-force] [rev] | review show|verify|diff [rev] | review approve [-diff id] [rev] | review signer [-test] | review push [remote]  agent review stored in git notes"},
 	"test":     {run: test, usage: "test [go test flags] [packages]  with -short, fail tests over 100ms or packages over 2s"},
 	"vet":      {run: vet, usage: "vet [go vet flags] [packages]  standard and custom analyzers, and gofmt"},
 }
 
-var order = []string{"test", "vet", "fix", "generate", "dev", "contract", "review", "commits", "push", "hooks", "hook"}
+var order = []string{"test", "vet", "fix", "generate", "dev", "contract", "review", "commits", "push", "init", "hooks", "hook"}
 
 const analyzerEnv = "GOD_ANALYZER"
 
@@ -63,6 +64,21 @@ func main() {
 }
 
 func run(args []string) error {
+	root, rootErr := workspace.Root()
+	if rootErr == nil {
+		if err := os.Chdir(root); err != nil {
+			return err
+		}
+		var err error
+		if modules, err = workspace.Modules("."); err != nil {
+			return err
+		}
+		if _, built := os.LookupEnv(sourceEnv); built {
+			os.Unsetenv(sourceEnv)
+		} else if dir, err := sourceModule(modules); err != nil || dir != "" {
+			return errors.CombineErrors(err, runSource(dir, args))
+		}
+	}
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "-help" || args[0] == "--help" {
 		usage(os.Stdout)
 		return nil
@@ -72,20 +88,8 @@ func run(args []string) error {
 		usage(os.Stderr)
 		return errors.Newf("unknown command %q", args[0])
 	}
-	root, err := workspace.Root()
-	if err != nil {
-		return err
-	}
-	if err := os.Chdir(root); err != nil {
-		return err
-	}
-	if modules, err = workspace.Modules("."); err != nil {
-		return err
-	}
-	if _, built := os.LookupEnv(sourceEnv); built {
-		os.Unsetenv(sourceEnv)
-	} else if dir, err := sourceModule(modules); err != nil || dir != "" {
-		return errors.CombineErrors(err, runSource(dir, args))
+	if rootErr != nil {
+		return rootErr
 	}
 	return cmd.run(args[1:])
 }
@@ -186,7 +190,10 @@ func vet(args []string) error {
 	if err := goxCmd(true); err != nil {
 		return err
 	}
-	return sqlcCmd(true)
+	if err := sqlcCmd(true); err != nil {
+		return err
+	}
+	return initCheck()
 }
 
 func goFiles() ([]string, error) {

@@ -94,7 +94,7 @@ func TestReview(t *testing.T) {
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				got := prompt("sha", "base", tc.questions, tc.messages, tc.diff)
+				got := prompt("sha", "base", checklist, tc.questions, tc.messages, tc.diff)
 				if !strings.Contains(got, "Review commit sha against base base") || !strings.Contains(got, "independent code reviewer") {
 					t.Fatalf("prompt is missing its header or instructions")
 				}

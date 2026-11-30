@@ -44,7 +44,7 @@ jobs:
           go-version-file: go.work
           cache: false
       - name: Build god from the base branch
-        run: (cd code && go build -o "$RUNNER_TEMP/god" ./cmd/god)
+        run: go build -o "$RUNNER_TEMP/god" github.com/DEADBA5E/tools/code/cmd/god
       - name: Check commit messages
         run: '"$RUNNER_TEMP/god" commits -base "origin/$BASE_REF" "$HEAD_SHA"'
       - name: Verify review and contract approval
