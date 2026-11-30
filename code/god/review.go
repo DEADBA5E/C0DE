@@ -61,14 +61,14 @@ func (n *note) blocking() []finding {
 	return out
 }
 
-func verify(n *note, contractChanged bool, approved *approval) error {
+func verify(n *note, approvalNeeded bool, approved *approval) error {
 	switch {
 	case n == nil || !n.Reviewed:
 		return errors.New("not reviewed; run god review")
 	case len(n.blocking()) != 0:
 		return errors.Newf("review has %d blocking findings; fix them, commit, and run god review", len(n.blocking()))
-	case contractChanged && approved == nil:
-		return errors.New("contract/ or the trust files (.github/allowed_signers, .github/workflows) changed and need human approval; run god review approve")
+	case approvalNeeded && approved == nil:
+		return errors.New("contract/ or the trust files (.github/allowed_signers, .github/workflows) changed in ways that need human approval (anything but new tests in contract/tests.txt); run god review approve")
 	}
 	return nil
 }
@@ -426,10 +426,22 @@ func verifyCommit(sha, base string) error {
 		return err
 	}
 	var approved *approval
+	needed := false
 	if contractChanged {
-		if approved, err = trustedApproval(sha, base, tip); err != nil {
-			return errors.Wrapf(err, "commit %.12s", sha)
+		var why string
+		if needed, why, err = needsApproval(base, sha, tip); err != nil {
+			return err
+		}
+		switch {
+		case needed:
+			if approved, err = trustedApproval(sha, base, tip); err != nil {
+				return errors.Wrapf(err, "commit %.12s", sha)
+			}
+		default:
+			if err := announceUnapproved(base, sha, why); err != nil {
+				return err
+			}
 		}
 	}
-	return errors.Wrapf(verify(n, contractChanged, approved), "commit %.12s", sha)
+	return errors.Wrapf(verify(n, needed, approved), "commit %.12s", sha)
 }

@@ -102,13 +102,13 @@ func TestGate(t *testing.T) {
 		tests := []struct {
 			approve   string
 			base      string
-			bootstrap bool
 			forge     bool
 			from      string
 			name      string
 			noSigners bool
 			review    string
 			signer    string
+			summary   string
 			verify    string
 			want      string
 		}{
@@ -123,8 +123,11 @@ func TestGate(t *testing.T) {
 			{approve: "contract", name: "unknown signer", review: "contract", signer: "other", verify: "contract", want: "not signed by an allowed signer"},
 			{approve: "adds signer", name: "change adds its own signer", review: "adds signer", signer: "other", verify: "adds signer", want: "not signed by an allowed signer"},
 			{approve: "contract", forge: true, name: "signature for other contents", review: "changed again", verify: "changed again", want: "not signed by an allowed signer"},
-			{approve: "contract", bootstrap: true, name: "signers added with the first approval", review: "contract", verify: "contract"},
-			{approve: "contract", name: "base without signers", noSigners: true, review: "contract", verify: "contract", want: "GOD_BOOTSTRAP_SIGNERS"},
+			{name: "approvals off without signers on the base", noSigners: true, review: "contract", summary: "-b", verify: "contract"},
+			{name: "added tests need no approval", review: "added tests", summary: "+c", verify: "added tests"},
+			{name: "added schema needs approval", review: "added schema", verify: "added schema", want: "need human approval"},
+			{name: "new group over old tests needs approval", review: "regrouped tests", verify: "regrouped tests", want: "need human approval"},
+			{name: "added api needs approval", review: "added api", verify: "added api", want: "need human approval"},
 			{name: "workflow change needs approval", review: "workflow", verify: "workflow", want: "need human approval"},
 			{approve: "workflow", name: "approved workflow change", review: "workflow", verify: "workflow"},
 			{name: "signer change needs approval", review: "signer only", verify: "signer only", want: "need human approval"},
@@ -137,10 +140,10 @@ func TestGate(t *testing.T) {
 				trusted, trustedPublic := testKey(t, "trusted")
 				other, otherPublic := testKey(t, "other")
 				signers := map[string]string{".github/allowed_signers": "test@example.com namespaces=\"god-contract\" " + trustedPublic + "\n"}
-				root := map[string]string{"contract/tests.txt": "a\n", "main.go": "package main\n"}
-				contract := map[string]string{"contract/tests.txt": "a\nb\n"}
+				root := map[string]string{"contract/db.sql": "CREATE TABLE a (\n  id INTEGER\n);\n", "contract/tests.txt": "a\nb\n  x\n", "main.go": "package main\n"}
+				contract := map[string]string{"contract/tests.txt": "a\nc\n  x\n"}
 				switch {
-				case tc.bootstrap || tc.noSigners:
+				case tc.noSigners:
 					contract[".github/allowed_signers"] = signers[".github/allowed_signers"]
 				default:
 					root[".github/allowed_signers"] = signers[".github/allowed_signers"]
@@ -150,12 +153,23 @@ func TestGate(t *testing.T) {
 				shas["code"] = commit(map[string]string{"main.go": "package main\n\nfunc main() {}\n"})
 				shas["contract"] = commit(contract)
 				shas["later"] = commit(map[string]string{"main.go": "package main\n\nfunc main() { _ = 1 }\n"})
-				shas["changed again"] = commit(map[string]string{"contract/tests.txt": "a\nb\nc\n"})
-				shas["adds signer"] = commit(map[string]string{".github/allowed_signers": signers[".github/allowed_signers"] + "test@example.com namespaces=\"god-contract\" " + otherPublic + "\n", "contract/tests.txt": "a\nb\nc\nd\n"})
+				shas["changed again"] = commit(map[string]string{"contract/tests.txt": "a\nc\n  x\nd\n"})
+				shas["adds signer"] = commit(map[string]string{".github/allowed_signers": signers[".github/allowed_signers"] + "test@example.com namespaces=\"god-contract\" " + otherPublic + "\n", "contract/tests.txt": "a\nc\n  x\nd\ne\n"})
 				if out, err := exec.Command("git", "checkout", "-q", "-b", "workflow", shas["root"]).CombinedOutput(); err != nil {
 					t.Fatalf("git checkout: %v\n%s", err, out)
 				}
 				shas["workflow"] = commit(map[string]string{".github/workflows/gate.yml": "on: push\n"})
+				for name, files := range map[string]map[string]string{
+					"added api":       {"contract/api.yaml": "paths: {}\n"},
+					"added schema":    {"contract/db.sql": "CREATE TABLE a (\n  id INTEGER\n);\n\nCREATE TABLE b (\n  id INTEGER\n);\n"},
+					"added tests":     {"contract/tests.txt": "a\nb\n  w\n  x\nc\n"},
+					"regrouped tests": {"contract/tests.txt": "a\nb\n  g\n    x\n"},
+				} {
+					if out, err := exec.Command("git", "checkout", "-q", "-B", strings.ReplaceAll(name, " ", "-"), shas["root"]).CombinedOutput(); err != nil {
+						t.Fatalf("git checkout: %v\n%s", err, out)
+					}
+					shas[name] = commit(files)
+				}
 				if out, err := exec.Command("git", "checkout", "-q", "-b", "signer-only", shas["root"]).CombinedOutput(); err != nil {
 					t.Fatalf("git checkout: %v\n%s", err, out)
 				}
@@ -207,14 +221,18 @@ func TestGate(t *testing.T) {
 				case "side", "revoked":
 					base = tc.base
 				}
-				bootstrap := ""
-				if tc.bootstrap {
-					bootstrap = "1"
-				}
-				t.Setenv("GOD_BOOTSTRAP_SIGNERS", bootstrap)
+				summary := filepath.Join(t.TempDir(), "summary.md")
+				t.Setenv("GITHUB_ACTIONS", "true")
+				t.Setenv("GITHUB_STEP_SUMMARY", summary)
 				err := verifyCommit(shas[tc.verify], base)
 				if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 					t.Fatalf("verifyCommit = %v; want %q", err, tc.want)
+				}
+				if tc.summary != "" {
+					written, err := os.ReadFile(summary)
+					if err != nil || !strings.Contains(string(written), tc.summary) {
+						t.Fatalf("job summary = %q, %v; want it to contain %q", written, err, tc.summary)
+					}
 				}
 			})
 		}

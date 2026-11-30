@@ -223,21 +223,24 @@ github.com/DEADBA5E/tools/code/god
       pinned god
   TestGate
     verify [slow]
+      added api needs approval
+      added schema needs approval
+      added tests need no approval
       approval carries to later commits
       approval from another base
       approval of other contents
+      approvals off without signers on the base
       approved contract
       approved workflow change
-      base without signers
       change adds its own signer
       contract change needs approval
       explicit base uses merge base
+      new group over old tests needs approval
       review narrower than base
       reviewed without contract change
       signature for other contents
       signer change needs approval
       signer revoked on the base branch
-      signers added with the first approval
       unknown signer
       unreviewed
       workflow change needs approval
@@ -303,11 +306,17 @@ github.com/DEADBA5E/tools/code/god
       missing
       replaces
     check [slow]
+      code owner
+      code owner without at
       edited agents section
       edited workflow
       fresh
       hook not executable
       init repairs hook
+    code owners
+      already owner
+      joins existing owners
+      missing
     gitignore
       complete
       missing
@@ -325,6 +334,10 @@ github.com/DEADBA5E/tools/code/god
     run [slow]
       duplicate
       files
+  TestNoApproval
+    commands [slow]
+      added tests
+      approvals off
   TestNotes
     lookup [slow]
       fetched reviews
@@ -400,6 +413,10 @@ github.com/DEADBA5E/tools/code/god
       unfinished at end of stream
       verbose
   TestSigner
+    add [slow]
+      already listed
+      keeps other signers
+      new file
     test signature [slow]
       allowed
       not allowed yet
