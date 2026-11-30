@@ -1,0 +1,11 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "6c92dd161318e89ef2e79b317760dc426cd12619",
+  "cost_usd": 0.4531546000000001,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range moves contract approval to an agent-friendly flow (`god review diff` / `approve -diff`, `review signer`) and turns the old silent no-terminal sign into an error. It also adds -u to god push on a branch's first push, makes SQLite wait for locks via db.Connect, adds title-limit tests and widens the CI cache key; it looks correct and the new behavior is tested.",
+  "tree": "67c039858b79290ff6d21189fd1da91198f4495e",
+  "version": 1
+}

@@ -1,0 +1,18 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "fe36f6d8882d529fbcdf1a41493813fdfbe30313",
+  "cost_usd": 0.4022434,
+  "findings": [
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 368,
+      "message": "signerCmd uses defaultBase(\"HEAD\"), which skips any candidate whose merge-base equals HEAD. So when you are on main, or level with origin/main, it checks HEAD~1 (or the empty tree on a one-commit repo) rather than the branch the gate uses. Right after you merge your key into allowed_signers, it can wrongly say \"principal none\". Resolving the base candidate itself (origin/HEAD, origin/main or main) would match what the gate checks.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds terminal-free contract approval (`god review diff` and `approve -diff`), `god review signer`, and upstream on a branch's first `god push`. It also adds SQLite busy timeouts through db.Connect and title-limit drift tests. Safe: approval without a terminal now fails instead of signing silently, and the id binds the approval to the diff shown.",
+  "tree": "cf396f43858831acefc1a3e6816cf9797b50df10",
+  "version": 1
+}

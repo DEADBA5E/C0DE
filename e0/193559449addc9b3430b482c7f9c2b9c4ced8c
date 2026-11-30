@@ -1,0 +1,42 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "c4c7cc1b41384efa8a63d7df9e0ec292c75970e4",
+  "cost_usd": 0.9681077,
+  "findings": [
+    {
+      "file": "code/sorted/sorted.go",
+      "line": 300,
+      "message": "compareConstants calls constant.Compare with LSS/GTR. That panics for bool and complex constants, and for mixed-kind keys in a map[any] literal. Any literal like map[bool]string{true: \"a\", false: \"b\"} would crash the analyzer and with it `god vet` and `god fix` for that package. Skip keys whose kind is not Int, Float or String, and add a fixture for it.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/gate_test.go",
+      "line": 129,
+      "message": "The `stale` field and its branch are never used, because no case sets stale: true. So the path where prepare-commit-msg clears a leftover GOD_AMEND marker (for example after `git commit --amend --no-verify`) is untested. Add a case or remove the field.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/sorted/sorted.go",
+      "line": 203,
+      "message": "Reordering struct fields changes behavior for code that depends on field order through reflection: encoding/binary, CSV or positional SQL scanning, and JSON output order. That contradicts the promise that `god fix` sorts only when it cannot change behavior. Narrow the claim in doc/code.md, or skip the fix for structs that have field tags.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 26,
+      "message": "`god fix` now runs the multichecker binary deadfix instead of `go fix`, so go fix and build flags such as -tags are no longer accepted. The usage string still says `[go fix flags]`, which will mislead users. Say it takes analyzer flags.",
+      "severity": "advice"
+    },
+    {
+      "file": "c4c7cc1",
+      "line": 0,
+      "message": "This commit bundles several independent changes: a new analyzer plus a sweep that reorders fields repo-wide, `god push`, CI commit checks, staged pre-commit, amend detection, output from crashed tests, and flag parsing. Separate commits would make each one easier to review, bisect and revert.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds the `sorted` analyzer with fixes, a gofmt check, `god push`, `god commits`, pre-commit checks on the staged snapshot, amend detection and a few smaller fixes. Most of it is sound, but the analyzer panics on map literals with bool or complex keys, which crashes `god vet`.",
+  "tree": "e0193559449addc9b3430b482c7f9c2b9c4ced8c",
+  "version": 1
+}

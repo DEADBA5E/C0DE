@@ -1,0 +1,42 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "c3d65a8bf12513a35220fffabd58522feab57aed",
+  "cost_usd": 0.9704421,
+  "findings": [
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 226,
+      "message": "With `git commit --amend -m ...` or `-F`, git passes source \"message\", not \"commit HEAD\", so the amend marker is never written. commit-msg then falls back to comparing titles, so a reworded amend is checked only against newly staged files: it wrongly rejects the amended commit's areas and no longer requires the Contract trailer. Check `amending(parentArgs())` whatever the source is, and add a TestAmend case for it.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/sorted/sorted.go",
+      "line": 288,
+      "message": "Keyed literal items cover only the element, not its trailing `// !` comment, which stays in the separator. After `god fix` reorders a multi-line map or struct literal, each comment ends up on a different element. Extend the span to a trailing comment on the same line, as fieldSpan does for fields.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/sorted/sorted.go",
+      "line": 124,
+      "message": "siblingPositional misses positional literals in some places: map keys (only kv.Value is visited), nested slices such as `[][]Pair{{{..}}}` (the element type name is lost), and generic types (IndexExpr gives \"\"). Because the fix from the non-test package variant still applies, `god fix` can reorder fields that a test file fills by position, and the tests stop compiling.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/push.go",
+      "line": 47,
+      "message": "pushTargets treats every positional argument after the remote as a source to review, so `god push origin --delete feature` (or `-d`) reviews the branch being deleted. That fails if it has no local ref, and otherwise spends an agent review for nothing. Skip review when `--delete`/`-d` is given.",
+      "severity": "advice"
+    },
+    {
+      "file": "c3d65a8",
+      "line": 0,
+      "message": "This one commit bundles several independent changes: a new analyzer plus a mass re-sort, gofmt checks, a new push command, a CI commit check, a pre-commit snapshot, amend detection, short-test output, and flag parsing. That is well beyond one or two vertical slices, and the message is a list of fixes. Splitting it would make each change reviewable and revertible on its own.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit adds the `sorted` analyzer, gofmt checks, `god push`, a CI check of commit messages, pre-commit checks against the staged snapshot, and fixes for amends and flag parsing. Most of it is sound, but amends made with `-m` or `-F` still lose the amended commit's areas and its Contract trailer rule.",
+  "tree": "67cb70ba35f48ed4e6b393d7aee29f1c414f852a",
+  "version": 1
+}

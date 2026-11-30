@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "commit": "0825064591291e6d59b122f39004c9d3ee5f83a1",
+  "tree": "f4ff69cd585ca837f2a0a93021b0a6ed2a24dcee",
+  "base": "3cc4fb600b67cfd32279da85a5be53f103380dfc",
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "cost_usd": 0.6843564,
+  "summary": "This commit adds the god dev-loop tool: custom vet analyzers, a -short time budget, the tests contract manifest, commit-message checks and agent reviews stored in git notes. Most of it is sound, but the review cache is keyed by tree and ignores the base being pushed, which lets a push skip review and contract approval for earlier commits.",
+  "findings": [
+    {
+      "severity": "blocking",
+      "file": "code/cmd/god/review.go",
+      "line": 161,
+      "message": "review() returns any existing note for the tree and ignores opts.base, and verifyCommit (line 347) checks for contract changes against the note's stored base. If a note was made with a narrower base (an explicit -base, or the default parent fallback on main with no origin), pre-push throws away the merge-base it computed for the remote. Earlier commits in the push then go unreviewed, and their contract/ changes skip the approval gate."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 168,
+      "message": "commitMsg always adds the areas from `git diff --cached HEAD~1`, even for a plain (non-amend) commit, so areas changed only by the previous commit pass the title check. For example, `errs: ...` is accepted for a commit that only touches spec, which weakens the area rule for every commit."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/short.go",
+      "line": 55,
+      "message": "If report stops early because the scanner fails (for example, a test output line over the 1 MiB buffer set at line 72), nothing drains the stdout pipe any more. cmd.Wait can then block forever while go test is stuck writing. Drain the rest of the pipe (io.Copy to io.Discard) before calling Wait."
+    },
+    {
+      "severity": "advice",
+      "file": "code/errs/errs.go",
+      "line": 36,
+      "message": "The suggested fix rewrites \"errors\" or \"github.com/pkg/errors\" to the cockroachdb path even when the file already imports github.com/cockroachdb/errors. `god fix` then produces a duplicate import that does not compile. Skip the fix, or delete the import instead, when the cockroachdb path is already imported."
+    }
+  ],
+  "reviewed": true
+}

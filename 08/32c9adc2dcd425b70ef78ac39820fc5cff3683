@@ -1,0 +1,18 @@
+{
+  "base": "fe74b24e947ca3eabddd1746c86220cb0448526e",
+  "commit": "b3f1d6873e716eab6aa82add6334de23cc770842",
+  "cost_usd": 0.7669268,
+  "findings": [
+    {
+      "file": "code/god/init.go",
+      "line": 187,
+      "message": "addOwner joins the owner onto an existing `/contract/` or `/.github/` line where it already sits, but in CODEOWNERS the last matching rule wins. A later, more specific rule such as `/contract/api.yaml @x` or `/.github/workflows/ @ci` will still override it, so `god init -owner` can report success while the requested owner is never asked to review those files. Consider appending the rules at the end of the file, or warning when later rules cover the same paths.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Contract approvals are now off until the base branch has .github/allowed_signers. Changes that only add tests approve themselves, and the commit adds `god review signer -add` and `god init -owner` for CODEOWNERS. The gate logic looks sound and well tested, since the signer check and the protected diff both come from the base. The only issue is a minor CODEOWNERS ordering edge case.",
+  "tree": "0832c9adc2dcd425b70ef78ac39820fc5cff3683",
+  "version": 1
+}

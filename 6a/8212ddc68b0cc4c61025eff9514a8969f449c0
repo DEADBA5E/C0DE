@@ -1,0 +1,36 @@
+{
+  "base": "828c41e3cd78f24e329dc94b55025e3f8547421c",
+  "commit": "1fa15358c7919326d9cc32f38a4e9d3ef16010a3",
+  "cost_usd": 0.5422032999999999,
+  "findings": [
+    {
+      "file": "1fa1535",
+      "line": 0,
+      "message": "This one commit bundles at least five unrelated slices: trust-file protection, gate fetch and private repos, review push and rerun, fetching teammates' reviews, amend argv parsing, pushRemote, and the sorted analyzer changes. That makes it hard to review and impossible to revert one part alone. It also forces a single contract approval across all of them, so it should be split.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/sorted/sorted.go",
+      "line": 83,
+      "message": "The exemption only matches a `// ! unsorted` comment on the node's own line or the line directly above it. If the marker opens a doc comment of two or more lines, the struct or literal is silently still sorted, which goes against the documented \"on or above\". A trailing marker also leaks: it exempts any struct or literal that starts on the next line. Use the node's attached comment group, or the GenDecl's Doc, instead of line arithmetic.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/push.go",
+      "line": 104,
+      "message": "Nothing tests `rerunGate` or `reviewPushCmd`. `rerunGate` only reruns when the state is exactly FAILURE, so a gate that is still pending or was cancelled when notes are pushed is left alone and will fail on the old notes without any message telling the user to rerun. Handle or report those states, and add a test that feeds it canned `gh pr checks` JSON.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/hooks.go",
+      "line": 43,
+      "message": "The new step that adds the remote.origin.fetch refspec in `god hooks install` has no test, either for running it twice or for repos without an origin remote. A regression would quietly stop teammates' reviews from being fetched, and `god review` would then redo trees that are already reviewed.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit puts .github/allowed_signers and .github/workflows under the signed-approval gate, hardens the gate's note fetch, and adds `god review push`, fetched reviews, argv-based amend detection, pushRemote handling and the `sorted` comment and exemption fixes. The logic looks correct and safe. The remaining issues are the commit's size and a few gaps that should get tests or small fixes.",
+  "tree": "6a8212ddc68b0cc4c61025eff9514a8969f449c0",
+  "version": 1
+}

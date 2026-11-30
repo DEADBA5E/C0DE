@@ -1,0 +1,11 @@
+{
+  "base": "f5c7b9e23aebbfd974ec6edc99dba14f3ccdfd1e",
+  "commit": "761d13d3b5047c9e30a8dab4e42c6845fa4e8e68",
+  "cost_usd": 0.1302109,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The change makes `god review approve` show the contract diff in color when stdout is a terminal and NO_COLOR is unset, and in plain text otherwise. It is safe: it doesn't touch the empty-diff check, the confirmation prompt or the signing path, and the contract change only adds the new test cases.",
+  "tree": "9cb6380ba33c1a2cce0d182ac9ffb6acda82b7bf",
+  "version": 1
+}

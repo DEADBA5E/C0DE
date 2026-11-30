@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "commit": "5d2d49714c22893f0b3443c7aa7190661a34c781",
+  "tree": "2fbdb458f639cd32e14488682d446587912628e4",
+  "base": "3cc4fb600b67cfd32279da85a5be53f103380dfc",
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "cost_usd": 0.6442866,
+  "summary": "Adds a GitHub Actions check that runs vet, the contract check and short tests and verifies the stored review and approval on pull requests, and keys contract approvals on the contract/ tree. The CI review check disagrees with how pre-push picks its base, so a PR that gets a second push fails CI.",
+  "findings": [
+    {
+      "severity": "blocking",
+      "file": "code/cmd/god/hooks.go",
+      "line": 144,
+      "message": "When a branch already exists on the remote, pre-push reviews the new tree against the branch's previous tip (merge-base of remoteSHA and localSHA). CI then runs verify against merge-base(origin/main, HEAD), which is older, so covers() is false and verify fails with \"review covers prevTip.., not mb..\". Every PR that gets more than one push fails CI. Use the same default base as CI (the merge base with the target branch) for pushes to non-default branches."
+    },
+    {
+      "severity": "advice",
+      "file": ".github/workflows/check.yml",
+      "line": 39,
+      "message": "The gate trusts any JSON note under refs/notes/god-review, and anyone with push access can write one by hand with `git notes add`. They can push `\"reviewed\": true` or a contract approval without running the reviewer or getting a human to approve. If the gate is meant to enforce something, say in doc/code.md that it is advisory, or check notes against something that can't be forged, such as signed commits or a protected ref."
+    }
+  ],
+  "reviewed": true
+}

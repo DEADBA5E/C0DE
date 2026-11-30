@@ -1,0 +1,30 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "a7c0a65b17e4eeded7dcd8e28eb7c3eefdf88eff",
+  "cost_usd": 0.8017061000000001,
+  "findings": [
+    {
+      "file": ".github/allowed_signers",
+      "line": 0,
+      "message": "Changes to .github/allowed_signers and .github/workflows/gate.yml only need an agent review note, which anyone with push access can write. Only changes to contract/ need a signed approval. A pull request that adds a new key, or weakens gate.yml, passes the gate without a human signature, and once merged that key can approve future contract changes. Consider requiring a signed approval when either file changes, so that \"agents cannot approve\" also holds for the signer list.",
+      "severity": "advice"
+    },
+    {
+      "file": ".github/workflows/gate.yml",
+      "line": 30,
+      "message": "With persist-credentials: false, `git fetch origin` for the notes has no credentials, so on a private repository it fails. The `|| echo \"no reviews pushed yet\"` hides that failure, and every pull request then fails with \"not reviewed\" and no hint why. Either fail loudly on errors other than a missing ref, or pass the token only for this fetch.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 178,
+      "message": "markAmend checks every whitespace-separated word of the parent `git commit` command line. So `git commit -m \"handle --amend flag\"` writes the amend marker, and the new commit may then claim the previous commit's areas and trailer rule. Only look at words before the message text, or skip the value that follows -m/-F.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This adds SSH-signed contract approvals, a base-branch `gate` workflow (pull_request_target) that checks reviews, approvals and commit messages, `god push`, the `sorted` analyzer with gofmt, and checks against the staged snapshot. The signing and gate design holds up and doesn't run the change's code, but the signer list itself isn't protected by a human signature.",
+  "tree": "2e4cc1aca46d16cd5d09db1423322aac070cf33f",
+  "version": 1
+}
