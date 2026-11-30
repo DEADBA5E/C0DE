@@ -15,12 +15,24 @@ import (
 //go:embed schema.sql
 var Schema string
 
-func Open(ctx context.Context, dsn string) (*sql.DB, error) {
-	conn, err := sql.Open("sqlite", dsn)
+func Connect(dsn string) (*sql.DB, error) {
+	sep := "?"
+	if strings.Contains(dsn, "?") {
+		sep = "&"
+	}
+	conn, err := sql.Open("sqlite", dsn+sep+"_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, errors.Wrap(err, "db: open")
 	}
 	conn.SetMaxOpenConns(1)
+	return conn, nil
+}
+
+func Open(ctx context.Context, dsn string) (*sql.DB, error) {
+	conn, err := Connect(dsn)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := conn.ExecContext(ctx, Schema); err != nil {
 		conn.Close()
 		return nil, errors.Wrap(err, "db: apply schema")

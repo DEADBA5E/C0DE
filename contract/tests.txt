@@ -330,6 +330,11 @@ dead/code/spec_test
     hierarchy [slow]
       shapes
 dead/db_test
+  TestConnect
+    settings
+      file
+      memory
+      with query
   TestTime
     storage
       converts to UTC
