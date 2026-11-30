@@ -1,0 +1,18 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "65ea0923fcd4d36af93b62796bbfc0967e0f0339",
+  "cost_usd": 0.36475009999999997,
+  "findings": [
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 363,
+      "message": "When baseTip finds no base (no origin/HEAD, origin/main or main, and no parent commit), it returns \"\", so allowedPrincipal runs `git show :.github/allowed_signers`. That reads the staged index, not a commit, so `god review signer` can name a principal that the gate would never trust. If base is empty, say there is no base instead of looking up the principal.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range adds -u on a branch's first god push, gives both SQLite databases a busy timeout through db.Connect, adds god review diff/approve -diff/signer for approving without a terminal, adds title-limit tests, and widens the CI cache key. It looks safe; the only issue found is a small edge case in god review signer.",
+  "tree": "1fa0b3cfd8c60c9fe7167da64762dc2c32c6e039",
+  "version": 1
+}
