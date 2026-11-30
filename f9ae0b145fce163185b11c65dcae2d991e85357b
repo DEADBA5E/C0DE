@@ -1,0 +1,48 @@
+{
+  "base": "f5c7b9e23aebbfd974ec6edc99dba14f3ccdfd1e",
+  "commit": "91bd5badea626d9978d82e9108c15793dd73e8be",
+  "cost_usd": 0.6550965,
+  "findings": [
+    {
+      "file": "cmd/api/main.go",
+      "line": 39,
+      "message": "`ListenAndServe` returns `ErrServerClosed` as soon as `Shutdown` starts, so `run` returns, `conn.Close` runs and the process exits while `Shutdown` is still draining in its goroutine. On Ctrl-C, in-flight requests are cut off and can hit a closed database. Call `Shutdown` on the main path after `ListenAndServe` returns, or wait for the goroutine to finish and check its error.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/schema/schema.go",
+      "line": 58,
+      "message": "Only `go:embed` glob matches that end in `.sql` are checked, so a directory embed such as `//go:embed migrations` is skipped silently. The schema rules can be bypassed by moving SQL into an embedded directory. Walk matched directories, or say in doc/code.md that they are not checked.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/schema/schema.go",
+      "line": 164,
+      "message": "doc/code.md says table constraints must come after the columns, but `parseColumn` just drops constraint definitions, so a `UNIQUE (...)` placed before the columns passes `god vet`. Enforce the ordering, or remove that claim from the doc.",
+      "severity": "advice"
+    },
+    {
+      "file": "api/tasks_test.go",
+      "line": 38,
+      "message": "The request tests only check status codes. Nothing checks that PATCH keeps the fields it leaves out (the `coalesce` path), that a title update is applied, or what list and get return. A regression in UpdateTask's nullable params would go unnoticed.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/contract/main.go",
+      "line": 61,
+      "message": "The new `workspaceModules` and `moduleContracts` logic has no tests: skipping `code`, skipping modules without a `cmd/contract`, parsing the txtar output and rejecting duplicate contract names. A break here would silently drop api.yaml and db.sql from contract review.",
+      "severity": "advice"
+    },
+    {
+      "file": "91bd5ba",
+      "line": 0,
+      "message": "This commit bundles three separable slices: the tasks API, the `schema` analyzer, and the contract and workspace plumbing for `god`. Splitting the analyzer and the contract plumbing into their own commits would make each easier to review and revert.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds a SQLite and sqlc tasks API built with Huma, a `schema` vet analyzer for embedded SQL, and a way for workspace modules to generate contracts (api.yaml and db.sql). It is mostly sound. The main problem is that the server's shutdown can cut off requests that are still in progress.",
+  "tree": "f9ae0b145fce163185b11c65dcae2d991e85357b",
+  "version": 1
+}
