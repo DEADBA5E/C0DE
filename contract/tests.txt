@@ -95,7 +95,26 @@ github.com/DEADBA5E/tools/code/apitypes_test
   TestAnalyzer
     fixtures [slow]
       handlers
-github.com/DEADBA5E/tools/code/cmd/god
+github.com/DEADBA5E/tools/code/comment_test
+  TestAnalyzer
+    fixtures [slow]
+      comments
+      generated
+github.com/DEADBA5E/tools/code/errs_test
+  TestAnalyzer
+    fixtures [slow]
+      bad
+      both
+      generated
+      good
+github.com/DEADBA5E/tools/code/generated_test
+  TestFile
+    headers
+      go generate
+      gox
+      gox marker after package
+      plain
+github.com/DEADBA5E/tools/code/god
   TestAmend
     commit message [slow]
       amend keeps the amended commit's areas
@@ -184,6 +203,7 @@ github.com/DEADBA5E/tools/code/cmd/god
       program flags
     command
       ambiguous
+      beside own god
       none
       only command
       server
@@ -193,6 +213,12 @@ github.com/DEADBA5E/tools/code/cmd/god
       checksum mismatch
       no binary
       release layout
+  TestFindTool
+    workspaces
+      god source
+      no tool
+      own god
+      pinned god
   TestGate
     verify [slow]
       approval carries to later commits
@@ -372,10 +398,6 @@ github.com/DEADBA5E/tools/code/cmd/god
     kinds
       go skips gox output
       gox templates
-  TestSourceModule
-    workspaces
-      consumer
-      self hosted
   TestUpstream
     args [slow]
       all branches
@@ -390,25 +412,6 @@ github.com/DEADBA5E/tools/code/cmd/god
       repo flag with value
       tags
       tracking branch
-github.com/DEADBA5E/tools/code/comment_test
-  TestAnalyzer
-    fixtures [slow]
-      comments
-      generated
-github.com/DEADBA5E/tools/code/errs_test
-  TestAnalyzer
-    fixtures [slow]
-      bad
-      both
-      generated
-      good
-github.com/DEADBA5E/tools/code/generated_test
-  TestFile
-    headers
-      go generate
-      gox
-      gox marker after package
-      plain
 github.com/DEADBA5E/tools/code/schema_test
   TestAnalyzer
     fixtures [slow]

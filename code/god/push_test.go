@@ -1,4 +1,4 @@
-package main
+package god
 
 import (
 	"os/exec"

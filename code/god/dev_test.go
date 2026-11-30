@@ -1,4 +1,4 @@
-package main
+package god
 
 import (
 	"os"
@@ -55,6 +55,7 @@ func TestDev(t *testing.T) {
 		}{
 			{dirs: []string{"cmd/contract", "cmd/server"}, name: "server", want: "./cmd/server"},
 			{dirs: []string{"cmd/app"}, name: "only command", want: "./cmd/app"},
+			{dirs: []string{"cmd/app", "cmd/god"}, name: "beside own god", want: "./cmd/app"},
 			{dirs: []string{"cmd/a", "cmd/b"}, name: "ambiguous", wantErr: true},
 			{name: "none", wantErr: true},
 		}

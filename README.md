@@ -39,6 +39,22 @@ god init          # hooks, agent settings, CI workflows, AGENTS.md section, .git
 
 `god vet` fails when those files drift from what god writes; rerun `god init` after upgrading god. Make `check` and `gate` required checks on your main branch, and add approvers to `.github/allowed_signers` (see [doc/code.md](doc/code.md)).
 
+To add your own analyzers, build your own god and pin it instead:
+
+```go
+// cmd/god/main.go
+package main
+
+import (
+	"example.com/app/lint"
+	"github.com/DEADBA5E/tools/code/god"
+)
+
+func main() { god.Main(lint.Analyzer) }
+```
+
+Then run `go get -tool ./cmd/god` and `god init`. god rebuilds itself from that source on every run, so changes to your analyzers apply right away, and CI builds the same god.
+
 ## Commands
 
 ```sh

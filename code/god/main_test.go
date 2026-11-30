@@ -1,9 +1,10 @@
-package main
+package god
 
 import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -77,32 +78,35 @@ func TestIsVetTool(t *testing.T) {
 	})
 }
 
-func TestSourceModule(t *testing.T) {
+func TestFindTool(t *testing.T) {
 	t.Run("workspaces", func(t *testing.T) {
 		tests := []struct {
 			modules map[string]string
 			name    string
-			want    string
+			want    godTool
 		}{
-			{modules: map[string]string{".": "dead", "code": selfModule}, name: "self hosted", want: "code"},
-			{modules: map[string]string{".": "example.com/app"}, name: "consumer"},
+			{modules: map[string]string{".": "module dead\n", "code": "module github.com/DEADBA5E/tools/code\n\ntool " + defaultTool + "\n"}, name: "god source", want: godTool{local: true, module: "code", pkg: defaultTool}},
+			{modules: map[string]string{".": "module example.com/app\n\ntool " + defaultTool + "\n"}, name: "pinned god", want: godTool{pkg: defaultTool}},
+			{modules: map[string]string{".": "module example.com/app\n\ntool example.com/app/cmd/god\n"}, name: "own god", want: godTool{local: true, module: ".", pkg: "example.com/app/cmd/god"}},
+			{modules: map[string]string{".": "module example.com/app\n"}, name: "no tool", want: godTool{pkg: defaultTool}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Chdir(t.TempDir())
 				var dirs []string
-				for dir, module := range tc.modules {
+				for dir, gomod := range tc.modules {
 					if err := os.MkdirAll(dir, 0o755); err != nil {
 						t.Fatal(err)
 					}
-					if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+module+"\n"), 0o644); err != nil {
+					if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o644); err != nil {
 						t.Fatal(err)
 					}
 					dirs = append(dirs, dir)
 				}
-				got, err := sourceModule(dirs)
+				slices.Sort(dirs)
+				got, err := findTool(dirs)
 				if err != nil || got != tc.want {
-					t.Fatalf("sourceModule = %q, %v; want %q", got, err, tc.want)
+					t.Fatalf("findTool = %+v, %v; want %+v", got, err, tc.want)
 				}
 			})
 		}

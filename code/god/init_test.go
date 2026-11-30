@@ -1,4 +1,4 @@
-package main
+package god
 
 import (
 	"encoding/json"
@@ -110,6 +110,7 @@ func TestInit(t *testing.T) {
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				gitRepo(t)
+				modules = []string{"."}
 				if err := os.WriteFile("go.mod", []byte("module app\n\ngo 1.27\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}

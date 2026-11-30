@@ -1,4 +1,4 @@
-package main
+package god
 
 import (
 	"context"
@@ -29,13 +29,17 @@ var airRelease = release{
 }
 
 func devCmd(args []string) error {
+	tool, err := findTool(modules)
+	if err != nil {
+		return err
+	}
 	pkg, err := devCommand()
 	if err != nil {
 		return err
 	}
-	exclude, err := sourceModule(modules)
-	if err != nil {
-		return err
+	var exclude string
+	if tool.local && tool.module != "." {
+		exclude = tool.module
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -68,12 +72,12 @@ func devCommand() (string, error) {
 	}
 	var commands []string
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if entry.IsDir() && entry.Name() != "god" {
 			commands = append(commands, "./cmd/"+entry.Name())
 		}
 	}
 	if len(commands) != 1 {
-		return "", errors.Newf("god dev runs cmd/server, or the only command in cmd/; found %d commands", len(commands))
+		return "", errors.Newf("god dev runs cmd/server, or the only command in cmd/ besides god; found %d commands", len(commands))
 	}
 	return commands[0], nil
 }

@@ -1,4 +1,4 @@
-package main
+package god
 
 import (
 	"bytes"
@@ -35,7 +35,12 @@ type scaffoldFile struct {
 	want     func(current []byte) ([]byte, error)
 }
 
-func scaffold() []scaffoldFile {
+func scaffold() ([]scaffoldFile, error) {
+	tool, err := findTool(modules)
+	if err != nil {
+		return nil, err
+	}
+	gate := strings.ReplaceAll(gateWorkflow, defaultTool, tool.pkg)
 	goVersionFile := "go.mod"
 	if _, err := os.Stat("go.work"); err == nil {
 		goVersionFile = "go.work"
@@ -45,14 +50,14 @@ func scaffold() []scaffoldFile {
 		{path: ".codex/hooks.json", want: agentHooks("^apply_patch$")},
 		{optional: true, path: ".github/allowed_signers", want: allowedSigners},
 		{path: ".github/workflows/check.yml", want: fixed(strings.ReplaceAll(checkWorkflow, "GO_VERSION_FILE", goVersionFile))},
-		{path: ".github/workflows/gate.yml", want: fixed(strings.ReplaceAll(gateWorkflow, "GO_VERSION_FILE", goVersionFile))},
+		{path: ".github/workflows/gate.yml", want: fixed(strings.ReplaceAll(gate, "GO_VERSION_FILE", goVersionFile))},
 		{path: ".gitignore", want: ignoreLines("/.god/", "/bin/")},
 		{path: "AGENTS.md", want: agentsFile},
 	}
 	for _, name := range gitHooks {
 		files = append(files, scaffoldFile{mode: 0o755, path: filepath.Join(hooksDir, name), want: fixed(shim(name))})
 	}
-	return files
+	return files, nil
 }
 
 func initCmd(args []string) error {
@@ -64,7 +69,11 @@ func initCmd(args []string) error {
 	if *check {
 		return initCheck()
 	}
-	for _, file := range scaffold() {
+	files, err := scaffold()
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
 		current, want, err := file.contents()
 		if err != nil {
 			return err
@@ -92,8 +101,12 @@ func initCmd(args []string) error {
 }
 
 func initCheck() error {
+	files, err := scaffold()
+	if err != nil {
+		return err
+	}
 	var stale []string
-	for _, file := range scaffold() {
+	for _, file := range files {
 		if file.optional {
 			continue
 		}

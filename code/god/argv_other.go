@@ -1,5 +1,5 @@
 //go:build !darwin && !linux
 
-package main
+package god
 
 func processArgs(int) []string { return nil }
