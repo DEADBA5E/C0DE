@@ -21,6 +21,16 @@ git config god.approvalAgent "~/Library/Group Containers/2BUA8C4S2C.com.1passwor
 
 The key must ask you on every use (in 1Password, don't remember SSH key approvals), or an agent can sign for you. When god runs on another machine than the one you sit at, set `git config god.approvalHost <host>` to sign there over SSH, so the prompt appears in front of you.
 
+## Tasks API
+
+The root module holds the tasks API: `db` (SQLite through sqlc; edit `schema.sql` and `queries.sql`, then `go generate ./db`, which needs [sqlc](https://sqlc.dev)) and `api` (Huma handlers that generate the OpenAPI spec).
+
+```sh
+go run ./cmd/api -db tasks.db   # serve on localhost:8080; docs at /docs
+```
+
+There are no migrations yet: after changing `schema.sql`, delete `tasks.db` so it is recreated.
+
 ## Commands
 
 ```sh

@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-var defaultPackages = []string{"./code/..."}
+var defaultPackages = []string{"./...", "./code/..."}
 
 type command struct {
 	run   func(args []string) error
@@ -113,11 +113,11 @@ func vet(args []string) error {
 
 func goFiles() ([]string, error) {
 	var files []string
-	err := filepath.WalkDir("code", func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			return err
-		case d.IsDir() && d.Name() == "testdata":
+		case d.IsDir() && path != "." && (d.Name() == "testdata" || d.Name() == "bin" || strings.HasPrefix(d.Name(), ".")):
 			return filepath.SkipDir
 		case !d.IsDir() && strings.HasSuffix(path, ".go"):
 			files = append(files, path)

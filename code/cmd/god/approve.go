@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
+	"golang.org/x/term"
 )
 
 const (
@@ -227,7 +228,7 @@ func approveCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	diff, err := git(append([]string{"diff", base, sha, "--"}, protectedPaths...)...)
+	diff, err := git(append([]string{"diff", colorFlag(term.IsTerminal(int(os.Stdout.Fd()))), base, sha, "--"}, protectedPaths...)...)
 	if err != nil {
 		return err
 	}
@@ -269,4 +270,11 @@ func confirm(question string) (ok, asked bool) {
 	answer, _ := bufio.NewReader(tty).ReadString('\n')
 	answer = strings.ToLower(strings.TrimSpace(answer))
 	return answer == "y" || answer == "yes", true
+}
+
+func colorFlag(terminal bool) string {
+	if terminal && os.Getenv("NO_COLOR") == "" {
+		return "--color=always"
+	}
+	return "--no-color"
 }
