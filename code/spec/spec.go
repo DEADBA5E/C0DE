@@ -13,7 +13,7 @@ import (
 )
 
 var Analyzer = &analysis.Analyzer{
-	Doc:  "require Test/group/case hierarchies with table-driven cases",
+	Doc:  "require Test/group/case hierarchies with table-driven cases, or one case in the group body",
 	Name: "spec",
 	Run:  run,
 }
@@ -216,12 +216,8 @@ func check(pass *analysis.Pass, body *ast.BlockStmt, receiver types.Object, dept
 			}
 		}
 	}
-	if len(children) == 0 && depth < 2 {
-		message := "spec: tests must contain group subtests (Test/group/case)"
-		if depth == 1 {
-			message = "spec: groups must contain table-driven case subtests (Test/group/case)"
-		}
-		report(body.Lbrace, "%s", message)
+	if len(children) == 0 && depth == 0 {
+		report(body.Lbrace, "%s", "spec: tests must contain group subtests (Test/group/case)")
 	}
 	return reported
 }

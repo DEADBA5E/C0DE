@@ -447,6 +447,7 @@ github.com/DEADBA5E/tools/code/spec_test
       rename
       row order
       runtime collision
+      single case group
       slash
       slow group
       slow marker name

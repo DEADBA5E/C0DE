@@ -92,4 +92,6 @@ func TestItoa(t *testing.T) {
 }
 ```
 
+A group with only one case can skip the table and run the case in its own body; the tests contract lists it as a group with no cases.
+
 Slow tests or groups opt out of `go test -short` with `if testing.Short() { t.Skip(reason) }` as their first statement, and are marked `[slow]` in the tests contract. `god test -short` fails any test over 100ms or package over 2s.
