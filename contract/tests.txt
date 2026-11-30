@@ -124,6 +124,10 @@ dead/code/cmd/god
       generate
       missing
       unknown
+  TestDev
+    air flags
+      defaults
+      quoted paths
   TestExtract
     archives
       bare name
@@ -372,6 +376,7 @@ dead/db_test
       with query
   TestOpen
     migrations
+      database from before migrations
       new database
       reopened database
   TestTime

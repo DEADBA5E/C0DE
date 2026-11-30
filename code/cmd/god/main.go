@@ -23,7 +23,9 @@ var commands = map[string]command{
 	"build":    {run: build, usage: "build [go build flags]  compile the custom analyzer to bin/"},
 	"commits":  {run: commitsCmd, usage: "commits [-base rev] [rev]  check every commit message since the base"},
 	"contract": {run: contractCmd, usage: "contract generate|check [go build flags]  write contract/, or diff it and exit 1 if stale"},
+	"dev":      {run: devCmd, usage: "dev [-api addr] [-ui addr] [-db tasks.db]  run the API and the todo page, rebuilding them on changes (air)"},
 	"fix":      {run: fix, usage: "fix [analyzer flags] [packages]  apply custom suggested fixes, then gofmt"},
+	"generate": {run: generate, usage: "generate  regenerate gox templates and sqlc code"},
 	"hook":     {run: hookCmd, usage: "hook <name> [args]  run a git or Claude Code hook"},
 	"hooks":    {run: hooksCmd, usage: "hooks install  point git at .githooks (commit-msg, pre-commit, pre-push, prepare-commit-msg)"},
 	"push":     {run: pushCmd, usage: "push [git push args]  push reviews, then git push (which runs the pre-push gate)"},
@@ -32,7 +34,7 @@ var commands = map[string]command{
 	"vet":      {run: vet, usage: "vet [go vet flags] [packages]  standard and custom analyzers, and gofmt"},
 }
 
-var order = []string{"build", "test", "vet", "fix", "contract", "review", "commits", "push", "hooks", "hook"}
+var order = []string{"build", "test", "vet", "fix", "generate", "dev", "contract", "review", "commits", "push", "hooks", "hook"}
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -201,10 +203,7 @@ func gofmtCheck() error {
 }
 
 func fix(args []string) error {
-	if err := goxCmd(false); err != nil {
-		return err
-	}
-	if err := sqlcCmd(false); err != nil {
+	if err := generate(nil); err != nil {
 		return err
 	}
 	if err := buildTool("deadfix", nil); err != nil {
