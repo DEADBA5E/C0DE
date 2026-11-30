@@ -3,7 +3,9 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 
 	"dead/api"
@@ -91,4 +93,54 @@ func TestTasks(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("pages", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			path     string
+			want     int
+			wantIDs  []int64
+			wantNext *int64
+		}{
+			{name: "first page", path: "/tasks?limit=2", want: http.StatusOK, wantIDs: []int64{1, 2}, wantNext: ptr(int64(2))},
+			{name: "middle page", path: "/tasks?after=2&limit=2", want: http.StatusOK, wantIDs: []int64{3, 4}, wantNext: ptr(int64(4))},
+			{name: "last page", path: "/tasks?after=4&limit=2", want: http.StatusOK, wantIDs: []int64{5}},
+			{name: "past the end", path: "/tasks?after=5", want: http.StatusOK, wantIDs: []int64{}},
+			{name: "default limit", path: "/tasks", want: http.StatusOK, wantIDs: []int64{1, 2, 3, 4, 5}},
+			{name: "zero limit", path: "/tasks?limit=0", want: http.StatusUnprocessableEntity},
+			{name: "max limit", path: fmt.Sprintf("/tasks?limit=%d", tasks.MaxPage), want: http.StatusOK, wantIDs: []int64{1, 2, 3, 4, 5}},
+			{name: "limit over max", path: fmt.Sprintf("/tasks?limit=%d", tasks.MaxPage+1), want: http.StatusUnprocessableEntity},
+		}
+		testAPI := newAPI(t)
+		for _, title := range []string{"a", "b", "c", "d", "e"} {
+			testAPI.Post("/tasks", map[string]any{"title": title})
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				resp := testAPI.Get(tc.path)
+				if resp.Code != tc.want {
+					t.Fatalf("GET %s = %d; want %d: %s", tc.path, resp.Code, tc.want, resp.Body)
+				}
+				if tc.want != http.StatusOK {
+					return
+				}
+				var page tasks.TaskPage
+				if err := json.Unmarshal(resp.Body.Bytes(), &page); err != nil {
+					t.Fatal(err)
+				}
+				ids := []int64{}
+				for _, task := range page.Items {
+					ids = append(ids, task.ID)
+				}
+				switch {
+				case !slices.Equal(ids, tc.wantIDs):
+					t.Fatalf("ids = %v; want %v", ids, tc.wantIDs)
+				case (page.Next == nil) != (tc.wantNext == nil) || page.Next != nil && *page.Next != *tc.wantNext:
+					t.Fatalf("next = %v; want %v", page.Next, tc.wantNext)
+				}
+			})
+		}
+	})
 }
+
+func ptr[T any](v T) *T { return &v }

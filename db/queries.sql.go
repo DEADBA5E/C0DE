@@ -100,6 +100,47 @@ func (q *Queries) ListTasks(ctx context.Context) ([]Task, error) {
 	return items, nil
 }
 
+const listTasksAfter = `-- name: ListTasksAfter :many
+SELECT created_at, done, id, title, updated_at FROM tasks
+WHERE id > ?
+ORDER BY id
+LIMIT ?
+`
+
+type ListTasksAfterParams struct {
+	ID    int64
+	Limit int64
+}
+
+func (q *Queries) ListTasksAfter(ctx context.Context, arg ListTasksAfterParams) ([]Task, error) {
+	rows, err := q.db.QueryContext(ctx, listTasksAfter, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Task{}
+	for rows.Next() {
+		var i Task
+		if err := rows.Scan(
+			&i.CreatedAt,
+			&i.Done,
+			&i.ID,
+			&i.Title,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateTask = `-- name: UpdateTask :one
 UPDATE tasks
 SET

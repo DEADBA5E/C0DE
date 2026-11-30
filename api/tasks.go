@@ -18,6 +18,11 @@ type updateTaskRequest struct {
 	ID   int64 `path:"id"`
 }
 
+type listTasksRequest struct {
+	After int64 `doc:"return tasks with ids after this one; use the previous page's next" minimum:"0" query:"after"`
+	Limit int   `default:"50" doc:"how many tasks to return" maximum:"100" minimum:"1" query:"limit"`
+}
+
 type taskRequest struct {
 	ID int64 `path:"id"`
 }
@@ -27,7 +32,7 @@ type taskResponse struct {
 }
 
 type tasksResponse struct {
-	Body []tasks.Task
+	Body tasks.TaskPage
 }
 
 type handlers struct {
@@ -46,12 +51,15 @@ func (t handlers) create(ctx context.Context, in *createTaskRequest) (*taskRespo
 	return respond(t.tasks.Create(ctx, in.Body))
 }
 
-func (t handlers) list(ctx context.Context, _ *struct{}) (*tasksResponse, error) {
-	list, err := t.tasks.List(ctx)
-	if err != nil {
+func (t handlers) list(ctx context.Context, in *listTasksRequest) (*tasksResponse, error) {
+	page, err := t.tasks.Page(ctx, in.After, in.Limit)
+	switch {
+	case errors.Is(err, tasks.ErrInvalidLimit):
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	case err != nil:
 		return nil, err
 	}
-	return &tasksResponse{Body: list}, nil
+	return &tasksResponse{Body: page}, nil
 }
 
 func (t handlers) get(ctx context.Context, in *taskRequest) (*taskResponse, error) {
