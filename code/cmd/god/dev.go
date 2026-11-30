@@ -28,17 +28,15 @@ var airRelease = release{
 }
 
 type devOptions struct {
-	api string
-	db  string
-	ui  string
+	addr string
+	db   string
 }
 
 func devCmd(args []string) error {
 	flags := flag.NewFlagSet("dev", flag.ContinueOnError)
 	var opts devOptions
-	flags.StringVar(&opts.api, "api", "localhost:8080", "API listen address")
-	flags.StringVar(&opts.db, "db", "tasks.db", "SQLite database the API and the todo page share")
-	flags.StringVar(&opts.ui, "ui", "localhost:8090", "todo page listen address")
+	flags.StringVar(&opts.addr, "addr", "localhost:8080", "listen address")
+	flags.StringVar(&opts.db, "db", "tasks.db", "SQLite database path")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -56,7 +54,7 @@ func devCmd(args []string) error {
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.WaitDelay = 10 * time.Second
-	fmt.Fprintf(os.Stderr, "god: API on http://%s, todo page on http://%s; rebuilding on changes\n", opts.api, opts.ui)
+	fmt.Fprintf(os.Stderr, "god: todo page on http://%s, API docs on http://%s/docs; rebuilding on changes\n", opts.addr, opts.addr)
 	if err := cmd.Run(); err != nil && ctx.Err() == nil {
 		return errors.Wrap(err, "air")
 	}
@@ -64,16 +62,12 @@ func devCmd(args []string) error {
 }
 
 func devArgs(god string, opts devOptions) []string {
-	db := shellQuote(opts.db)
-	serve := "bin/dev/api -addr " + shellQuote(opts.api) + " -db " + db + " & api=$!; " +
-		"bin/dev/ui -addr " + shellQuote(opts.ui) + " -db " + db + " & ui=$!; " +
-		`trap 'kill -TERM $api $ui' INT TERM; wait; wait`
 	return []string{
-		"-build.cmd", "go build -o bin/dev/api ./cmd/api && go build -o bin/dev/ui ./cmd/ui",
+		"-build.cmd", "go build -o bin/dev/server ./cmd/server",
 		"-build.exclude_dir", "bin,code,testdata",
 		"-build.exclude_regex", `_test\.go$`,
 		"-build.exclude_unchanged", "true",
-		"-build.full_bin", serve,
+		"-build.full_bin", "exec bin/dev/server -addr " + shellQuote(opts.addr) + " -db " + shellQuote(opts.db),
 		"-build.include_ext", "go,gox,sql,yaml",
 		"-build.pre_cmd", shellQuote(god) + " generate",
 		"-build.send_interrupt", "true",

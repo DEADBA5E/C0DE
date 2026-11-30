@@ -149,7 +149,7 @@ func TestHooks(t *testing.T) {
 		}{
 			{input: `{"tool_input":{"file_path":"api/tasks.go"}}`, name: "claude edit", want: []string{"api/tasks.go"}},
 			{input: `{"tool_input":{}}`, name: "no path"},
-			{input: `{"tool_input":{"command":"*** Begin Patch\n*** Update File: ui/page.gox\n@@\n-a\n+b\n*** Add File: db/migrations/00002_tags.sql\n+x\n*** Delete File: old.go\n*** End Patch"}}`, name: "codex patch", want: []string{"ui/page.gox", "db/migrations/00002_tags.sql"}},
+			{input: `{"tool_input":{"command":"*** Begin Patch\n*** Update File: ui/page.gox\n@@\n-a\n+b\n*** Add File: db/migrations/00002_tags.sql\n+x\n*** Delete File: old.go\n*** Update File: notes.txt\n*** Move to: notes.go\n*** End Patch"}}`, name: "codex patch", want: []string{"ui/page.gox", "db/migrations/00002_tags.sql", "notes.txt", "notes.go"}},
 			{input: `nope`, name: "bad input", wantError: true},
 		}
 		for _, tc := range tests {

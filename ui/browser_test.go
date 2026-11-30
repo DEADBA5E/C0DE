@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,10 +35,30 @@ func TestBrowser(t *testing.T) {
 			t.Skip("starts a browser")
 		}
 		tests := []struct {
-			name  string
-			title string
+			name string
+			run  func(t *testing.T, page *rod.Page, url string)
 		}{
-			{name: "add, complete and delete", title: "buy milk"},
+			{name: "add, complete and delete", run: func(t *testing.T, page *rod.Page, _ string) {
+				page.MustElement(`input[name="title"]`).MustInput("buy milk")
+				page.MustElement("button.primary").MustClick()
+				page.MustElementR("li span", "buy milk")
+				page.MustElement("button.check").MustClick()
+				page.MustElementR("li.done span", "buy milk")
+				page.MustElement(`button[aria-label="Delete"]`).MustClick()
+				page.MustElementR("p.empty", "Nothing to do")
+			}},
+			{name: "task added through the API appears", run: func(t *testing.T, page *rod.Page, url string) {
+				page.MustElementR("p.empty", "Nothing to do")
+				resp, err := http.Post(url+"/tasks", "application/json", strings.NewReader(`{"title":"from the api"}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				resp.Body.Close()
+				if resp.StatusCode != http.StatusCreated {
+					t.Fatalf("POST /tasks = %d; want 201", resp.StatusCode)
+				}
+				page.MustElementR("li span", "from the api")
+			}},
 		}
 		browser := newBrowser(t)
 		for _, tc := range tests {
@@ -44,13 +66,7 @@ func TestBrowser(t *testing.T) {
 				server, _ := newServer(t)
 				page := browser.MustPage(server.URL).Timeout(15 * time.Second)
 				t.Cleanup(func() { page.Close() })
-				page.MustElement(`input[name="title"]`).MustInput(tc.title)
-				page.MustElement("button.primary").MustClick()
-				page.MustElementR("li span", tc.title)
-				page.MustElement("button.check").MustClick()
-				page.MustElementR("li.done span", tc.title)
-				page.MustElement(`button[aria-label="Delete"]`).MustClick()
-				page.MustElementR("p.empty", "Nothing to do")
+				tc.run(t, page, server.URL)
 			})
 		}
 	})

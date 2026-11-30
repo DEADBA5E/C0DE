@@ -9,7 +9,7 @@ Install Go (the version in `go.work` or newer) and, for the browser test, Chrome
 ```sh
 go install tool   # installs god; rerun after pulling changes to code/cmd/god
 god hooks install # git hooks; Claude Code and Codex pick up theirs from the repo
-god dev           # API on localhost:8080, todo page on localhost:8090, rebuilt on save
+god dev           # todo page and API on localhost:8080 (docs at /docs), rebuilt on save
 ```
 
 god downloads its pinned helpers (gox, sqlc) to `bin/` on first use. The todo page's agent uses `ANTHROPIC_API_KEY` when set, otherwise your `ant auth login` session.
@@ -19,6 +19,7 @@ god downloads its pinned helpers (gox, sqlc) to `bin/` on first use. The todo pa
 - `db`: SQLite through sqlc. Add a migration to `db/migrations` ([goose](https://github.com/pressly/goose) format) and queries to `queries.sql`; `god fix` regenerates the Go code. Databases migrate on open.
 - `tasks`: the task rules both the API and the page use.
 - `api`: Huma handlers; the OpenAPI spec is generated from them. `GET /tasks` pages with `?limit=` and `?after=`.
+- `cmd/server`: one HTTP server for the todo page and the API, sharing one task service so API changes show on open pages.
 - `ui`: the todo page (Doors and `.gox` templates) with a neui chat. The agent adds, edits and deletes tasks on the page and asks before deleting.
 - `contract`: the API spec, DB schema and test list, generated. Changes to it need a human approval.
 - `code`: god and its analyzers.
@@ -26,7 +27,7 @@ god downloads its pinned helpers (gox, sqlc) to `bin/` on first use. The todo pa
 ## Commands
 
 ```sh
-god dev             # run the API and the todo page with live rebuilds
+god dev             # run the server with live rebuilds
 god vet             # analyzers, gofmt, and stale gox or sqlc output
 god fix             # regenerate gox and sqlc output, apply fixes, gofmt
 god test            # all tests, including the browser test

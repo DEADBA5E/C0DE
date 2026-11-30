@@ -413,6 +413,7 @@ dead/ui
   TestBrowser
     todo [slow]
       add, complete and delete
+      task added through the API appears
   TestConfirmDelete
     answers
       delete
@@ -424,6 +425,11 @@ dead/ui
       done task
       empty
       tasks
+    routes
+      API docs
+      OpenAPI spec
+      task list
+      todo page
   TestToolInputs
     title limit
       edit task

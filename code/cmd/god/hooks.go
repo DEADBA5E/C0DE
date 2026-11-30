@@ -202,7 +202,7 @@ func prePush(remote string, stdin io.Reader) error {
 	return nil
 }
 
-var patchFile = regexp.MustCompile(`(?m)^\*\*\* (?:Add|Update) File: (.+)$`)
+var patchFile = regexp.MustCompile(`(?m)^\*\*\* (?:Add File|Update File|Move to): (.+)$`)
 
 func editedPaths(stdin io.Reader) ([]string, error) {
 	var input struct {

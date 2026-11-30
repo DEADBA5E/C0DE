@@ -44,7 +44,7 @@ func newServer(t *testing.T, titles ...string) (*httptest.Server, *tasks.Service
 			t.Fatal(err)
 		}
 	}
-	server := httptest.NewServer(New(db.New(conn), threads, stubProvider{}))
+	server := httptest.NewServer(Handler(db.New(conn), threads, stubProvider{}))
 	t.Cleanup(server.Close)
 	return server, service
 }

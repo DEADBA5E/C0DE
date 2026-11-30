@@ -12,14 +12,15 @@ func TestDev(t *testing.T) {
 			opts devOptions
 			want map[string]string
 		}{
-			{name: "defaults", opts: devOptions{api: "localhost:8080", db: "tasks.db", ui: "localhost:8090"}, want: map[string]string{
+			{name: "defaults", opts: devOptions{addr: "localhost:8080", db: "tasks.db"}, want: map[string]string{
+				"-build.cmd":         "go build -o bin/dev/server ./cmd/server",
 				"-build.exclude_dir": "bin,code,testdata",
-				"-build.full_bin":    "bin/dev/api -addr 'localhost:8080' -db 'tasks.db' & api=$!; bin/dev/ui -addr 'localhost:8090' -db 'tasks.db' & ui=$!; trap 'kill -TERM $api $ui' INT TERM; wait; wait",
+				"-build.full_bin":    "exec bin/dev/server -addr 'localhost:8080' -db 'tasks.db'",
 				"-build.include_ext": "go,gox,sql,yaml",
 				"-build.pre_cmd":     "'/usr/local/bin/god' generate",
 			}},
-			{name: "quoted paths", opts: devOptions{api: ":9000", db: "my tasks.db", ui: ":9001"}, want: map[string]string{
-				"-build.full_bin": "bin/dev/api -addr ':9000' -db 'my tasks.db' & api=$!; bin/dev/ui -addr ':9001' -db 'my tasks.db' & ui=$!; trap 'kill -TERM $api $ui' INT TERM; wait; wait",
+			{name: "quoted paths", opts: devOptions{addr: ":9000", db: "my tasks.db"}, want: map[string]string{
+				"-build.full_bin": "exec bin/dev/server -addr ':9000' -db 'my tasks.db'",
 			}},
 		}
 		for _, tc := range tests {

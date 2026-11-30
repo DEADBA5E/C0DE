@@ -56,4 +56,36 @@ func TestPage(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("routes", func(t *testing.T) {
+		tests := []struct {
+			name string
+			path string
+			want string
+		}{
+			{name: "todo page", path: "/", want: "<title>Tasks</title>"},
+			{name: "task list", path: "/tasks", want: `"items":[{`},
+			{name: "API docs", path: "/docs", want: "<html"},
+			{name: "OpenAPI spec", path: "/openapi.yaml", want: "openapi:"},
+		}
+		server, _ := newServer(t, "buy milk")
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				resp, err := http.Get(server.URL + tc.path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer resp.Body.Close()
+				body, err := io.ReadAll(resp.Body)
+				switch {
+				case err != nil:
+					t.Fatal(err)
+				case resp.StatusCode != http.StatusOK:
+					t.Fatalf("GET %s = %d; want 200", tc.path, resp.StatusCode)
+				case !strings.Contains(string(body), tc.want):
+					t.Fatalf("GET %s is missing %q", tc.path, tc.want)
+				}
+			})
+		}
+	})
 }
