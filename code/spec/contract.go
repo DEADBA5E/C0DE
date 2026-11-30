@@ -13,8 +13,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/DEADBA5E/tools/code/workspace"
 	"github.com/cockroachdb/errors"
-	"golang.org/x/mod/modfile"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/packages"
 )
@@ -100,26 +100,18 @@ func GenerateContract(dir string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	work, err := os.ReadFile(filepath.Join(dir, "go.work"))
+	modules, err := workspace.Modules(dir)
 	if err != nil {
 		return nil, err
 	}
-	parsed, err := modfile.ParseWork("go.work", work, nil)
-	if err != nil {
-		return nil, err
-	}
-	var patterns []string
-	for _, use := range parsed.Use {
-		if filepath.IsAbs(use.Path) || use.Path == ".." || strings.HasPrefix(use.Path, "../") {
-			return nil, errors.Newf("contract requires workspace modules inside the repository: %s", use.Path)
+	for _, module := range modules {
+		if !workspace.Inside(module) {
+			return nil, errors.Newf("contract requires workspace modules inside the repository: %s", module)
 		}
-		patterns = append(patterns, "./"+strings.TrimPrefix(filepath.ToSlash(use.Path), "./")+"/...")
 	}
-	if len(patterns) == 0 {
-		return nil, errors.New("workspace has no modules")
-	}
+	patterns := workspace.Patterns(modules)
 	env := os.Environ()
-	for _, setting := range []string{"GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOFLAGS=", "GOEXPERIMENT=", "GOAMD64=v1", "GOWORK=" + filepath.Join(dir, "go.work")} {
+	for _, setting := range []string{"GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOFLAGS=", "GOEXPERIMENT=", "GOAMD64=v1", workspace.Env(dir)} {
 		key := strings.SplitN(setting, "=", 2)[0] + "="
 		env = slices.DeleteFunc(env, func(s string) bool { return strings.HasPrefix(s, key) })
 		env = append(env, setting)

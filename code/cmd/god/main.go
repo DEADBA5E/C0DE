@@ -10,9 +10,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-)
 
-var defaultPackages = []string{"./...", "./code/..."}
+	"github.com/DEADBA5E/tools/code/analyzers"
+	"github.com/DEADBA5E/tools/code/workspace"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/tools/go/analysis/multichecker"
+	"golang.org/x/tools/go/analysis/unitchecker"
+)
 
 type command struct {
 	run   func(args []string) error
@@ -20,9 +24,8 @@ type command struct {
 }
 
 var commands = map[string]command{
-	"build":    {run: build, usage: "build [go build flags]  compile the custom analyzer to bin/"},
 	"commits":  {run: commitsCmd, usage: "commits [-base rev] [rev]  check every commit message since the base"},
-	"contract": {run: contractCmd, usage: "contract generate|check [go build flags]  write contract/, or diff it and exit 1 if stale"},
+	"contract": {run: contractCmd, usage: "contract generate|check  write contract/, or diff it and exit 1 if stale"},
 	"dev":      {run: devCmd, usage: "dev [-addr localhost:8080] [-db tasks.db]  run the server (todo page and API), rebuilding it on changes (air)"},
 	"fix":      {run: fix, usage: "fix [analyzer flags] [packages]  apply custom suggested fixes, then gofmt"},
 	"generate": {run: generate, usage: "generate  regenerate gox templates and sqlc code"},
@@ -34,9 +37,17 @@ var commands = map[string]command{
 	"vet":      {run: vet, usage: "vet [go vet flags] [packages]  standard and custom analyzers, and gofmt"},
 }
 
-var order = []string{"build", "test", "vet", "fix", "generate", "dev", "contract", "review", "commits", "push", "hooks", "hook"}
+var order = []string{"test", "vet", "fix", "generate", "dev", "contract", "review", "commits", "push", "hooks", "hook"}
+
+const analyzerEnv = "GOD_ANALYZER"
 
 func main() {
+	switch {
+	case isVetTool(os.Args[1:]):
+		unitchecker.Main(analyzers.All...)
+	case os.Getenv(analyzerEnv) != "":
+		multichecker.Main(analyzers.All...)
+	}
 	if err := run(os.Args[1:]); err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
@@ -61,14 +72,65 @@ func run(args []string) error {
 		usage(os.Stderr)
 		return errors.Newf("unknown command %q", args[0])
 	}
-	root, err := workspaceRoot()
+	root, err := workspace.Root()
 	if err != nil {
 		return err
 	}
 	if err := os.Chdir(root); err != nil {
 		return err
 	}
+	if modules, err = workspace.Modules("."); err != nil {
+		return err
+	}
+	if _, built := os.LookupEnv(sourceEnv); built {
+		os.Unsetenv(sourceEnv)
+	} else if dir, err := sourceModule(modules); err != nil || dir != "" {
+		return errors.CombineErrors(err, runSource(dir, args))
+	}
 	return cmd.run(args[1:])
+}
+
+const (
+	selfModule = "github.com/DEADBA5E/tools/code"
+	sourceEnv  = "GOD_SOURCE"
+)
+
+func sourceModule(modules []string) (string, error) {
+	for _, dir := range modules {
+		data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+		if err != nil {
+			return "", err
+		}
+		if modfile.ModulePath(data) == selfModule {
+			return dir, nil
+		}
+	}
+	return "", nil
+}
+
+// ! Run god from the workspace's own source so edits to the analyzers take effect without reinstalling.
+func runSource(dir string, args []string) error {
+	if dir == "" {
+		return nil
+	}
+	tool := toolPath("god")
+	if err := os.MkdirAll(filepath.Dir(tool), 0o755); err != nil {
+		return err
+	}
+	temp := fmt.Sprintf("%s-%d", tool, os.Getpid())
+	defer os.Remove(temp)
+	build := exec.Command("go", "build", "-o", temp, "./"+filepath.ToSlash(filepath.Join(dir, "cmd", "god")))
+	build.Stdout, build.Stderr = os.Stderr, os.Stderr
+	if err := build.Run(); err != nil {
+		return errors.Newf("build god from %s: %v", dir, err)
+	}
+	if err := os.Rename(temp, tool); err != nil {
+		return err
+	}
+	cmd := exec.Command(tool, args...)
+	cmd.Env = append(os.Environ(), sourceEnv+"=1")
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return cmd.Run()
 }
 
 func usage(w io.Writer) {
@@ -78,36 +140,44 @@ func usage(w io.Writer) {
 		fmt.Fprintln(w, "  "+commands[name].usage)
 	}
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Arguments are passed to the Go command unchanged. Packages default to", strings.Join(defaultPackages, " "))
+	fmt.Fprintln(w, "Arguments are passed to the Go command unchanged. Packages default to every module in the workspace.")
 }
 
-func build(args []string) error {
-	return buildTool("deadcode", args)
-}
+var modules []string
 
-func buildTool(name string, args []string) error {
-	if err := os.MkdirAll("bin", 0o755); err != nil {
-		return err
+func defaultPackages() []string { return workspace.Patterns(modules) }
+
+func isVetTool(args []string) bool {
+	if len(args) == 1 && (args[0] == "-V=full" || args[0] == "-flags") {
+		return true
 	}
-	return goCmd(append(append([]string{"build", "-o", toolPath(name)}, args...), "./code/cmd/"+name)...)
+	if len(args) == 0 || !strings.HasSuffix(args[len(args)-1], ".cfg") {
+		return false
+	}
+	for _, arg := range args[:len(args)-1] {
+		if !strings.HasPrefix(arg, "-") {
+			return false
+		}
+	}
+	return true
 }
 
 func test(args []string) error {
 	if hasFlag(args, "short") && !hasFlag(args, "json") {
 		return shortTest(args)
 	}
-	return goCmd(goArgs("test", nil, args, defaultPackages)...)
+	return goCmd(goArgs("test", nil, args, defaultPackages())...)
 }
 
 func vet(args []string) error {
-	tool, err := analyzer()
+	tool, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	if err := goCmd(goArgs("vet", nil, args, defaultPackages)...); err != nil {
+	if err := goCmd(goArgs("vet", nil, args, defaultPackages())...); err != nil {
 		return err
 	}
-	if err := goCmd(goArgs("vet", []string{"-vettool=" + tool}, args, defaultPackages)...); err != nil {
+	if err := goCmd(goArgs("vet", []string{"-vettool=" + tool}, args, defaultPackages())...); err != nil {
 		return err
 	}
 	if err := gofmtCheck(); err != nil {
@@ -206,16 +276,19 @@ func fix(args []string) error {
 	if err := generate(nil); err != nil {
 		return err
 	}
-	if err := buildTool("deadfix", nil); err != nil {
+	self, err := os.Executable()
+	if err != nil {
 		return err
 	}
-	packages := goArgs("", nil, args, defaultPackages)[1:]
+	packages := goArgs("", nil, args, defaultPackages())[1:]
 	for range 5 {
-		fmt.Fprintln(os.Stderr, "+", toolPath("deadfix"), "-fix", strings.Join(packages, " "))
-		out, err := exec.Command(toolPath("deadfix"), append([]string{"-fix"}, packages...)...).CombinedOutput()
+		fmt.Fprintln(os.Stderr, "+ god analyzers -fix", strings.Join(packages, " "))
+		cmd := exec.Command(self, append([]string{"-fix"}, packages...)...)
+		cmd.Env = append(os.Environ(), analyzerEnv+"=fix")
+		out, err := cmd.CombinedOutput()
 		os.Stderr.Write(out)
 		if err != nil {
-			return errors.Wrap(err, "deadfix")
+			return errors.Wrap(err, "analyzers -fix")
 		}
 		if !strings.Contains(string(out), "Re-run") {
 			break
@@ -228,33 +301,6 @@ func fix(args []string) error {
 	return execCmd("gofmt", append([]string{"-l", "-w"}, files...)...)
 }
 
-// ! Run the built binary, not go run, which reports every failure as exit status 1.
-func contractCmd(args []string) error {
-	if len(args) == 0 {
-		return errors.New("usage: god contract generate|check [go build flags]")
-	}
-	var program []string
-	switch args[0] {
-	case "generate":
-	case "check":
-		program = []string{"-diff"}
-	default:
-		return errors.Newf("unknown contract command %q; want generate or check", args[0])
-	}
-	if err := buildTool("contract", args[1:]); err != nil {
-		return err
-	}
-	return execCmd(toolPath("contract"), program...)
-}
-
-// ! No forwarded flags: command flags such as -run are invalid for go build.
-func analyzer() (string, error) {
-	if err := build(nil); err != nil {
-		return "", err
-	}
-	return filepath.Abs(toolPath("deadcode"))
-}
-
 func goArgs(command string, defaults, args, fallback []string) []string {
 	out := append([]string{command}, defaults...)
 	out = append(out, args...)
@@ -265,21 +311,17 @@ func goArgs(command string, defaults, args, fallback []string) []string {
 			value = false
 		case strings.HasPrefix(arg, "-"):
 			value = takesValue(arg)
-		case isPackage(arg):
+		default:
 			return out
 		}
 	}
 	return append(out, fallback...)
 }
 
-var valueFlags = map[string]bool{"C": true, "asmflags": true, "bench": true, "benchtime": true, "blockprofile": true, "count": true, "covermode": true, "coverpkg": true, "coverprofile": true, "cpu": true, "cpuprofile": true, "exec": true, "fixtool": true, "fuzz": true, "fuzztime": true, "gccgoflags": true, "gcflags": true, "ldflags": true, "list": true, "memprofile": true, "mod": true, "modfile": true, "mutexprofile": true, "o": true, "outputdir": true, "overlay": true, "p": true, "parallel": true, "pgo": true, "pkgdir": true, "run": true, "shuffle": true, "skip": true, "tags": true, "timeout": true, "toolexec": true, "trace": true, "vettool": true}
+var valueFlags = map[string]bool{"C": true, "asmflags": true, "bench": true, "benchtime": true, "blockprofile": true, "count": true, "covermode": true, "coverpkg": true, "coverprofile": true, "cpu": true, "cpuprofile": true, "exec": true, "fixtool": true, "fuzz": true, "fuzztime": true, "gccgoflags": true, "gcflags": true, "ldflags": true, "list": true, "memprofile": true, "mod": true, "modfile": true, "mutexprofile": true, "o": true, "outputdir": true, "overlay": true, "p": true, "parallel": true, "pgo": true, "pkgdir": true, "run": true, "shuffle": true, "skip": true, "tags": true, "timeout": true, "toolexec": true, "trace": true, "vet": true, "vettool": true}
 
 func takesValue(arg string) bool {
 	return valueFlags[strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-")]
-}
-
-func isPackage(arg string) bool {
-	return arg == "." || arg == ".." || strings.HasPrefix(arg, "./") || strings.HasPrefix(arg, "../") || strings.HasPrefix(arg, "dead/")
 }
 
 func toolPath(name string) string {
@@ -287,18 +329,6 @@ func toolPath(name string) string {
 		name += ".exe"
 	}
 	return filepath.Join("bin", name)
-}
-
-func workspaceRoot() (string, error) {
-	out, err := exec.Command("go", "env", "GOWORK").Output()
-	if err != nil {
-		return "", errors.Wrap(err, "go env GOWORK")
-	}
-	work := strings.TrimSpace(string(out))
-	if work == "" || work == "off" {
-		return "", errors.New("not in a Go workspace; run from inside the repository")
-	}
-	return filepath.Dir(work), nil
 }
 
 func goCmd(args ...string) error { return execCmd("go", args...) }

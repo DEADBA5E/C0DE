@@ -5,7 +5,7 @@ import (
 	"go/token"
 	"testing"
 
-	"dead/code/generated"
+	"github.com/DEADBA5E/tools/code/generated"
 )
 
 func TestFile(t *testing.T) {

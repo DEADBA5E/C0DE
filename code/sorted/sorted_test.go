@@ -3,7 +3,7 @@ package sorted_test
 import (
 	"testing"
 
-	"dead/code/sorted"
+	"github.com/DEADBA5E/tools/code/sorted"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 

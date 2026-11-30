@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"dead/code/schema"
+	"github.com/DEADBA5E/tools/code/schema"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 

@@ -1,8 +1,8 @@
-module dead/code
+module github.com/DEADBA5E/tools/code
 
 go 1.27.3
 
-tool dead/code/cmd/god
+tool github.com/DEADBA5E/tools/code/cmd/god
 
 require (
 	github.com/cockroachdb/errors v1.14.0

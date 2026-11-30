@@ -26,6 +26,19 @@ A workspace module can add contracts with a `cmd/contract` command that prints t
 
 These are the contracts / invariants for the system. When the shape changes human review is required. A common thing to catch is an agent modifying the database schema when it should be working within the existing one.
 
+### Approvals
+
+Changes to `contract/` and the trust files (`.github/allowed_signers`, `.github/workflows`) need your signature, which an agent cannot make. Add your SSH public key to `.github/allowed_signers`, then:
+
+```sh
+git config god.approvalKey "ssh-ed25519 AAAA..."
+git config god.approvalAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+git config god.approvalHost <host>   # only if god runs on another machine than yours
+god review signer -test              # check where the prompt appears
+```
+
+The key must ask you on every use (in 1Password, don't remember SSH key approvals). In a terminal, `god review approve` shows the diff and asks. From a coding agent, the agent runs `god review diff`, shows you the diff, and on your yes runs `god review approve -diff <id>`; you touch the prompt.
+
 ### Vets
 
 Add custom checkers as static rules. These are the contracts for the code.

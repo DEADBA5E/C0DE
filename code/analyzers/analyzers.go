@@ -1,12 +1,12 @@
 package analyzers
 
 import (
-	"dead/code/apitypes"
-	"dead/code/comment"
-	"dead/code/errs"
-	"dead/code/schema"
-	"dead/code/sorted"
-	"dead/code/spec"
+	"github.com/DEADBA5E/tools/code/apitypes"
+	"github.com/DEADBA5E/tools/code/comment"
+	"github.com/DEADBA5E/tools/code/errs"
+	"github.com/DEADBA5E/tools/code/schema"
+	"github.com/DEADBA5E/tools/code/sorted"
+	"github.com/DEADBA5E/tools/code/spec"
 	"golang.org/x/tools/go/analysis"
 )
 

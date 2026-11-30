@@ -3,7 +3,7 @@ package errs_test
 import (
 	"testing"
 
-	"dead/code/errs"
+	"github.com/DEADBA5E/tools/code/errs"
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 

@@ -34,28 +34,6 @@ func main() { os.Stdout.WriteString(%q) }
 `
 
 func TestModuleContracts(t *testing.T) {
-	t.Run("workspace", func(t *testing.T) {
-		tests := []struct {
-			name string
-			want []string
-			work string
-		}{
-			{name: "skips code", want: []string{".", "app"}, work: "go 1.27\n\nuse (\n\t.\n\t./code\n\t./app\n)\n"},
-			{name: "single", work: "go 1.27\n\nuse ./code\n"},
-		}
-		for _, tc := range tests {
-			t.Run(tc.name, func(t *testing.T) {
-				got, err := workspaceModules(writeFiles(t, map[string]string{"go.work": tc.work}))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !reflect.DeepEqual(got, tc.want) {
-					t.Fatalf("modules = %q; want %q", got, tc.want)
-				}
-			})
-		}
-	})
-
 	t.Run("run", func(t *testing.T) {
 		if testing.Short() {
 			t.Skip("runs go run")

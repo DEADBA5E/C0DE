@@ -41,7 +41,7 @@ func hasFlag(args []string, name string) bool {
 }
 
 func shortTest(args []string) error {
-	args = goArgs("test", []string{"-json"}, args, defaultPackages)
+	args = goArgs("test", []string{"-json"}, args, defaultPackages())
 	fmt.Fprintln(os.Stderr, "+ go", strings.Join(args, " "))
 	cmd := exec.Command("go", args...)
 	cmd.Stdin, cmd.Stderr = os.Stdin, os.Stderr

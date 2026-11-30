@@ -27,23 +27,75 @@ dead/api_test
       done keeps title
       empty keeps both
       title keeps done
-dead/code/apitypes_test
+dead/db_test
+  TestConnect
+    settings
+      file
+      memory
+      with query
+  TestOpen
+    migrations
+      database from before migrations
+      new database
+      reopened database
+  TestTime
+    storage
+      converts to UTC
+      truncates to milliseconds
+      whole seconds
+dead/tasks_test
+  TestPage
+    limits
+      max
+      one
+      over max
+      zero
+  TestService
+    operations
+      create
+      create empty title
+      create long title
+      create longest title
+      delete
+      delete missing
+      get
+      get missing
+      update
+      update empty title
+      update missing
+  TestTitleLimit
+    schema tags
+      create
+      update
+dead/ui
+  TestBrowser
+    todo [slow]
+      add, complete and delete
+      task added through the API appears
+  TestConfirmDelete
+    answers
+      delete
+      dismissed
+      keep
+      missing
+  TestPage
+    render
+      done task
+      empty
+      tasks
+    routes
+      API docs
+      OpenAPI spec
+      task list
+      todo page
+  TestToolInputs
+    title limit
+      edit task
+github.com/DEADBA5E/tools/code/apitypes_test
   TestAnalyzer
     fixtures [slow]
       handlers
-dead/code/cmd/contract
-  TestModuleContracts
-    run [slow]
-      duplicate
-      files
-    workspace
-      single
-      skips code
-  TestOrphaned
-    files
-      none
-      stale
-dead/code/cmd/god
+github.com/DEADBA5E/tools/code/cmd/god
   TestAmend
     commit message [slow]
       amend keeps the amended commit's areas
@@ -120,8 +172,7 @@ dead/code/cmd/god
       path with spaces
   TestContractCmd
     arguments
-      check with flags
-      generate
+      extra
       missing
       unknown
   TestDev
@@ -164,8 +215,10 @@ dead/code/cmd/god
       flag value path then package
       flag values
       module path package
+      module without dots
       tool defaults first
       verbose
+      vet value
   TestHooks
     agent edits
       bad input
@@ -203,11 +256,28 @@ dead/code/cmd/god
       staged only
       unstaged change
       untracked
+  TestIsVetTool
+    arguments
+      command
+      command ending in cfg
+      command with flag
+      config
+      flags
+      none
+      version
+  TestModuleContracts
+    run [slow]
+      duplicate
+      files
   TestNotes
     lookup [slow]
       fetched reviews
       other notes
       own reviews
+  TestOrphaned
+    files
+      none
+      stale
   TestPush
     targets
       branch
@@ -277,6 +347,10 @@ dead/code/cmd/god
     kinds
       go skips gox output
       gox templates
+  TestSourceModule
+    workspaces
+      consumer
+      self hosted
   TestUpstream
     args [slow]
       all branches
@@ -291,36 +365,36 @@ dead/code/cmd/god
       repo flag with value
       tags
       tracking branch
-dead/code/comment_test
+github.com/DEADBA5E/tools/code/comment_test
   TestAnalyzer
     fixtures [slow]
       comments
       generated
-dead/code/errs_test
+github.com/DEADBA5E/tools/code/errs_test
   TestAnalyzer
     fixtures [slow]
       bad
       both
       generated
       good
-dead/code/generated_test
+github.com/DEADBA5E/tools/code/generated_test
   TestFile
     headers
       go generate
       gox
       gox marker after package
       plain
-dead/code/schema_test
+github.com/DEADBA5E/tools/code/schema_test
   TestAnalyzer
     fixtures [slow]
       valid
       violations
-dead/code/sorted_test
+github.com/DEADBA5E/tools/code/sorted_test
   TestAnalyzer
     fixtures [slow]
       sibling
       sorted
-dead/code/spec_test
+github.com/DEADBA5E/tools/code/spec_test
   TestContract
     extraction [slow]
       addition
@@ -369,67 +443,25 @@ dead/code/spec_test
   TestSpec
     hierarchy [slow]
       shapes
-dead/db_test
-  TestConnect
-    settings
-      file
-      memory
-      with query
-  TestOpen
-    migrations
-      database from before migrations
-      new database
-      reopened database
-  TestTime
-    storage
-      converts to UTC
-      truncates to milliseconds
-      whole seconds
-dead/tasks_test
-  TestPage
-    limits
-      max
-      one
-      over max
-      zero
-  TestService
-    operations
-      create
-      create empty title
-      create long title
-      create longest title
-      delete
-      delete missing
-      get
-      get missing
-      update
-      update empty title
-      update missing
-  TestTitleLimit
-    schema tags
-      create
-      update
-dead/ui
-  TestBrowser
-    todo [slow]
-      add, complete and delete
-      task added through the API appears
-  TestConfirmDelete
-    answers
-      delete
-      dismissed
-      keep
-      missing
-  TestPage
-    render
-      done task
+github.com/DEADBA5E/tools/code/workspace
+  TestEnv
+    layouts
+      module
+      workspace
+  TestModules
+    layouts
       empty
-      tasks
-    routes
-      API docs
-      OpenAPI spec
-      task list
-      todo page
-  TestToolInputs
-    title limit
-      edit task
+      module
+      none
+      outside
+      workspace
+  TestPatterns
+    modules
+      directory
+      nested
+      root
+  TestRoot
+    layouts [slow]
+      module
+      none
+      workspace
