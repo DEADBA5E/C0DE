@@ -68,7 +68,11 @@ func approveWith(t *testing.T, key, sha, contractOf, base string) {
 	if out, err := exec.Command("git", "config", "god.approvalKey", key).CombinedOutput(); err != nil {
 		t.Fatalf("git config: %v\n%s", err, out)
 	}
-	signed, err := contractTree(sha)
+	paths, err := protectedPaths(base, sha)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, err := contractTree(sha, paths)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +80,7 @@ func approveWith(t *testing.T, key, sha, contractOf, base string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	from, err := contractTree(base)
+	from, err := contractTree(base, paths)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +88,7 @@ func approveWith(t *testing.T, key, sha, contractOf, base string) {
 	if a.Signature, err = sign(a); err != nil {
 		t.Fatal(err)
 	}
-	tree, err := contractTree(contractOf)
+	tree, err := contractTree(contractOf, paths)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +137,12 @@ func TestGate(t *testing.T) {
 			{name: "signer change needs approval", review: "signer only", verify: "signer only", want: "need human approval"},
 			{approve: "changed again", from: "contract", name: "approval from another base", review: "changed again", verify: "changed again", want: "from another base"},
 			{approve: "contract", base: "revoked", name: "signer revoked on the base branch", review: "contract", verify: "contract", want: "not signed by an allowed signer"},
+			{name: "nested module schema needs approval", review: "nested schema", verify: "nested schema", want: "need human approval"},
+			{approve: "nested schema", name: "approved nested module schema", review: "nested schema", verify: "nested schema"},
+			{name: "added tests in two modules need no approval", review: "added tests in two modules", summary: "+  r", verify: "added tests in two modules"},
+			{name: "removed nested module test needs approval", review: "removed nested test", verify: "removed nested test", want: "need human approval"},
+			{name: "module dropped from go.work keeps its contract protected", review: "dropped module", verify: "dropped module", want: "need human approval"},
+			{name: "contract command is not a contract", review: "contract command", verify: "contract command"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -140,7 +150,7 @@ func TestGate(t *testing.T) {
 				trusted, trustedPublic := testKey(t, "trusted")
 				other, otherPublic := testKey(t, "other")
 				signers := map[string]string{".github/allowed_signers": "test@example.com namespaces=\"god-contract\" " + trustedPublic + "\n"}
-				root := map[string]string{"contract/db.sql": "CREATE TABLE a (\n  id INTEGER\n);\n", "contract/tests.txt": "a\nb\n  x\n", "main.go": "package main\n"}
+				root := map[string]string{"app/contract/db.sql": "CREATE TABLE p (\n  id INTEGER\n);\n", "app/contract/tests.txt": "p\n  q\n", "contract/db.sql": "CREATE TABLE a (\n  id INTEGER\n);\n", "contract/tests.txt": "a\nb\n  x\n", "go.work": "go 1.27\n\nuse (\n\t.\n\t./app\n)\n", "main.go": "package main\n"}
 				contract := map[string]string{"contract/tests.txt": "a\nc\n  x\n"}
 				switch {
 				case tc.noSigners:
@@ -160,10 +170,15 @@ func TestGate(t *testing.T) {
 				}
 				shas["workflow"] = commit(map[string]string{".github/workflows/gate.yml": "on: push\n"})
 				for name, files := range map[string]map[string]string{
-					"added api":       {"contract/api.yaml": "paths: {}\n"},
-					"added schema":    {"contract/db.sql": "CREATE TABLE a (\n  id INTEGER\n);\n\nCREATE TABLE b (\n  id INTEGER\n);\n"},
-					"added tests":     {"contract/tests.txt": "a\nb\n  w\n  x\nc\n"},
-					"regrouped tests": {"contract/tests.txt": "a\nb\n  g\n    x\n"},
+					"added api":                  {"contract/api.yaml": "paths: {}\n"},
+					"added schema":               {"contract/db.sql": "CREATE TABLE a (\n  id INTEGER\n);\n\nCREATE TABLE b (\n  id INTEGER\n);\n"},
+					"added tests":                {"contract/tests.txt": "a\nb\n  w\n  x\nc\n"},
+					"added tests in two modules": {"app/contract/tests.txt": "p\n  q\n  r\n", "contract/tests.txt": "a\nb\n  x\nc\n"},
+					"contract command":           {"app/cmd/contract/main.go": "package main\n"},
+					"dropped module":             {"app/contract/db.sql": "CREATE TABLE p (\n  id TEXT\n);\n", "go.work": "go 1.27\n\nuse .\n"},
+					"nested schema":              {"app/contract/db.sql": "CREATE TABLE p (\n  id TEXT\n);\n"},
+					"regrouped tests":            {"contract/tests.txt": "a\nb\n  g\n    x\n"},
+					"removed nested test":        {"app/contract/tests.txt": "p\n"},
 				} {
 					if out, err := exec.Command("git", "checkout", "-q", "-B", strings.ReplaceAll(name, " ", "-"), shas["root"]).CombinedOutput(); err != nil {
 						t.Fatalf("git checkout: %v\n%s", err, out)

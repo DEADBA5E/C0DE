@@ -28,7 +28,7 @@ type command struct {
 
 var commands = map[string]command{
 	"commits":  {run: commitsCmd, usage: "commits [-base rev] [rev]  check every commit message since the base"},
-	"contract": {run: contractCmd, usage: "contract generate|check  write contract/, or diff it and exit 1 if stale"},
+	"contract": {run: contractCmd, usage: "contract generate|check  write each module's contract/, or diff it and exit 1 if stale"},
 	"dev":      {run: devCmd, usage: "dev [program flags]  run the workspace's cmd/server (or its only command) with the flags, rebuilding it on changes (air)"},
 	"fix":      {run: fix, usage: "fix [analyzer flags] [packages]  apply custom suggested fixes, then gofmt"},
 	"generate": {run: generate, usage: "generate  run the code generators the repo uses (gox templates, sqlc)"},

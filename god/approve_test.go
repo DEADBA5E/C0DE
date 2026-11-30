@@ -73,8 +73,12 @@ func TestApprove(t *testing.T) {
 				if err != nil || string(saved) != p.Diff+"\n" || !strings.Contains(p.Diff, "+b") {
 					t.Fatalf("saved diff = %q, %v; want the text change in %q", saved, err, p.Diff+"\n")
 				}
+				paths, err := protectedPaths(base, sha)
+				if err != nil {
+					t.Fatal(err)
+				}
 				err = approveCmd(append([]string{"-base", base}, tc.args(p.id())...))
-				a, readErr := readApproval(sha)
+				a, readErr := readApproval(sha, paths)
 				switch {
 				case readErr != nil:
 					t.Fatal(readErr)

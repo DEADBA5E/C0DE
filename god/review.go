@@ -6,18 +6,22 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/DEADBA5E/C0DE/workspace"
 	"github.com/cockroachdb/errors"
+	"golang.org/x/mod/modfile"
 )
 
 const (
 	checklist       = "doc/review.md"
-	contractDir     = "contract/"
 	fetchedNotesRef = "refs/notes/god-review-remote"
 	maxDiffBytes    = 400 << 10
 	notesRef        = "refs/notes/god-review"
@@ -68,7 +72,7 @@ func verify(n *note, approvalNeeded bool, approved *approval) error {
 	case len(n.blocking()) != 0:
 		return errors.Newf("review has %d blocking findings; fix them, commit, and run god review", len(n.blocking()))
 	case approvalNeeded && approved == nil:
-		return errors.New("contract/ or the trust files (.github/allowed_signers, .github/workflows) changed in ways that need human approval (anything but new tests in contract/tests.txt); run god review approve")
+		return errors.New("contract/ or the trust files (.github/allowed_signers, .github/workflows) changed in ways that need human approval (anything but new tests in a contract/tests.txt); run god review approve")
 	}
 	return nil
 }
@@ -112,10 +116,54 @@ func writeNote(n *note) error {
 	return writeObjectNote(n.Tree, n)
 }
 
-var protectedPaths = []string{".github/allowed_signers", ".github/workflows", "contract"}
+var trustPaths = []string{".github/allowed_signers", ".github/workflows"}
 
-func contractTree(sha string) (string, error) {
-	listing, err := git(append([]string{"ls-tree", "-r", sha, "--"}, protectedPaths...)...)
+func protectedPaths(base, sha string) ([]string, error) {
+	dirs, err := contractDirs(base, sha)
+	if err != nil {
+		return nil, err
+	}
+	return append(slices.Clone(trustPaths), dirs...), nil
+}
+
+func contractDirs(base, sha string) ([]string, error) {
+	dirs := map[string]bool{contractPath("."): true}
+	for _, rev := range []string{base, sha} {
+		modules, err := modulesAt(rev)
+		if err != nil {
+			return nil, err
+		}
+		for _, module := range modules {
+			dirs[contractPath(module)] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(dirs)), nil
+}
+
+func modulesAt(rev string) ([]string, error) {
+	listed, err := git("ls-tree", "--name-only", rev, "--", "go.work")
+	if err != nil || listed == "" {
+		return []string{"."}, err
+	}
+	data, err := git("show", rev+":go.work")
+	if err != nil {
+		return nil, err
+	}
+	parsed, err := modfile.ParseWork("go.work", []byte(data), nil)
+	if err != nil {
+		return nil, errors.Wrapf(err, "go.work at %.12s", rev)
+	}
+	modules := []string{"."}
+	for _, use := range parsed.Use {
+		if module := path.Clean(filepath.ToSlash(use.Path)); workspace.Inside(module) {
+			modules = append(modules, module)
+		}
+	}
+	return modules, nil
+}
+
+func contractTree(sha string, paths []string) (string, error) {
+	listing, err := git(append([]string{"ls-tree", "-r", sha, "--"}, paths...)...)
 	if err != nil {
 		return "", err
 	}
@@ -383,7 +431,11 @@ func showCmd(args []string) error {
 		return errors.Newf("no review for tree %.12s", tree)
 	}
 	printReview(os.Stdout, n)
-	a, err := readApproval(sha)
+	paths, err := protectedPaths(n.Base, sha)
+	if err != nil {
+		return err
+	}
+	a, err := readApproval(sha, paths)
 	if err != nil || a == nil {
 		return err
 	}
@@ -421,7 +473,11 @@ func verifyCommit(sha, base string) error {
 	if n != nil && !covers(n.Base, base) {
 		return errors.Newf("commit %.12s: review covers %.12s..%.12s, not %.12s..; run god review -base %.12s", sha, n.Base, sha, base, base)
 	}
-	contractChanged, err := changed(base, sha, protectedPaths...)
+	paths, err := protectedPaths(base, sha)
+	if err != nil {
+		return err
+	}
+	contractChanged, err := changed(base, sha, paths...)
 	if err != nil {
 		return err
 	}
@@ -434,7 +490,7 @@ func verifyCommit(sha, base string) error {
 		}
 		switch {
 		case needed:
-			if approved, err = trustedApproval(sha, base, tip); err != nil {
+			if approved, err = trustedApproval(sha, base, tip, paths); err != nil {
 				return errors.Wrapf(err, "commit %.12s", sha)
 			}
 		default:

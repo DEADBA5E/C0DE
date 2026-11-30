@@ -62,7 +62,7 @@ func scaffold() ([]scaffoldFile, error) {
 func initCmd(args []string) error {
 	flags := flag.NewFlagSet("init", flag.ContinueOnError)
 	check := flags.Bool("check", false, "report files that differ from what god init writes, and exit 1 if any do")
-	owner := flags.String("owner", "", "GitHub user or team (@name or @org/team) to add as code owner of contract/ and .github/ in .github/CODEOWNERS")
+	owner := flags.String("owner", "", "GitHub user or team (@name or @org/team) to add as code owner of each module's contract/ and .github/ in .github/CODEOWNERS")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func initCmd(args []string) error {
 		if !strings.HasPrefix(*owner, "@") {
 			return errors.Newf("-owner %q: want @user or @org/team", *owner)
 		}
-		files = append(files, scaffoldFile{path: codeOwnersFile, want: addOwner(*owner, "/.github/", "/contract/")})
+		files = append(files, scaffoldFile{path: codeOwnersFile, want: addOwner(*owner, ownedPaths(modules)...)})
 	}
 	for _, file := range files {
 		current, want, err := file.contents()
@@ -171,6 +171,14 @@ func ensureLines(lines ...string) func([]byte) ([]byte, error) {
 		}
 		return []byte(text), nil
 	}
+}
+
+func ownedPaths(modules []string) []string {
+	paths := []string{"/.github/"}
+	for _, module := range modules {
+		paths = append(paths, "/"+contractPath(module)+"/")
+	}
+	return paths
 }
 
 func addOwner(owner string, paths ...string) func([]byte) ([]byte, error) {

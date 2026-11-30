@@ -87,6 +87,8 @@ func TestCommitMessage(t *testing.T) {
 	t.Run("check", func(t *testing.T) {
 		code := []string{"code/spec/spec.go", "code/cmd/god/main.go"}
 		withContract := append([]string{"contract/tests.txt"}, code...)
+		withModuleContract := append([]string{"code/contract/api.yaml"}, code...)
+		withContractCommand := append([]string{"code/cmd/contract/main.go"}, code...)
 		tests := []struct {
 			files []string
 			msg   string
@@ -112,6 +114,8 @@ func TestCommitMessage(t *testing.T) {
 			{files: code, msg: "spec: reject guards\n\nhttps://example.com/" + strings.Repeat("x", 80) + "\n", name: "long url allowed"},
 			{files: withContract, msg: "spec: mark slow groups\n", name: "missing contract trailer", want: "Contract: why"},
 			{files: withContract, msg: "spec: mark slow groups\n\nContract:\n", name: "empty contract trailer", want: "Contract: why"},
+			{files: withModuleContract, msg: "spec: add an endpoint\n", name: "missing nested module contract trailer", want: "Contract: why"},
+			{files: withContractCommand, msg: "cmd/contract, spec: print the schema\n", name: "contract command is not a contract"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

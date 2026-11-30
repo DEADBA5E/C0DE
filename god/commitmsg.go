@@ -125,7 +125,7 @@ func checkMessage(message string, files []string) error {
 			problems = append(problems, fmt.Sprintf("line %d is %d characters; wrap at %d", i+2, n, maxBodyLine))
 		}
 	}
-	if slices.ContainsFunc(files, func(f string) bool { return strings.HasPrefix(f, contractDir) }) {
+	if slices.ContainsFunc(files, inContract) {
 		if !slices.ContainsFunc(lines[1:], func(l string) bool {
 			return strings.HasPrefix(l, contractTrail) && strings.TrimSpace(strings.TrimPrefix(l, contractTrail)) != ""
 		}) {
@@ -141,6 +141,10 @@ func checkMessage(message string, files []string) error {
 func trailer(line string) bool {
 	key, value, ok := strings.Cut(line, ": ")
 	return ok && value != "" && !strings.Contains(key, " ")
+}
+
+func inContract(file string) bool {
+	return slices.ContainsFunc(modules, func(module string) bool { return strings.HasPrefix(file, contractPath(module)+"/") })
 }
 
 func changedFiles(rev string) ([]string, error) {
