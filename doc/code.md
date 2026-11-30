@@ -22,6 +22,8 @@ Review changes to the contracts for:
 - DB
 - Specs
 
+A workspace module can add contracts with a `cmd/contract` command that prints them as a txtar archive: the root module writes `api.yaml` (the OpenAPI spec Huma derives from the handlers) and `db.sql` (the schema SQLite builds).
+
 These are the contracts / invariants for the system. When the shape changes human review is required. A common thing to catch is an agent modifying the database schema when it should be working within the existing one.
 
 ### Vets
@@ -34,9 +36,11 @@ Add custom checkers as static rules. These are the contracts for the code.
 
 We use the go analysis framework to implement custom vetters:
 
+- API names: `apitypes` requires Huma request bodies to be named types ending in `In` (`CreateTaskIn`) and response bodies named types ending in `Out` or nothing (`Task`), since those names become the OpenAPI schema names. Anonymous bodies and `Input`, `Output`, `Request`, `Response` or `Body` suffixes are rejected.
 - Consistent errors package: `errs` requires `github.com/cockroachdb/errors`, rejecting `errors`, `github.com/pkg/errors`, `golang.org/x/xerrors` and `fmt.Errorf`. `go fix` rewrites the `errors` and `pkg/errors` imports.
 - Consistent test spec structure
 - No comments: `comment` rejects every comment not prefixed `// !`, marking the rare comment that explains something code can't. Directives (`//go:build`, `//go:generate`, `//export`, `//line`) and generated files are exempt.
+- SQL schemas: `schema` checks the `.sql` files a package embeds, including those in embedded directories. `CREATE TABLE` columns must be sorted by name, with table constraints after them, so generated structs come out sorted too. Columns ending in `_at` must be `DATETIME`, and time columns must be `DATETIME` named `*_at`. sqlc maps `DATETIME` to `db.Time`, which stores UTC RFC3339 text at millisecond precision (`2026-11-29T12:00:00.000Z`), the format SQLite's `strftime('%Y-%m-%dT%H:%M:%fZ')` writes, so stored times sort as text.
 - Lexicographical sorting: `sorted` requires sorted struct fields (embedded first), interface methods, keyed struct and map literals, and package-level `const` and `var` blocks. `god fix` sorts them, except structs with positional literals or field tags, elements that call functions, and blocks using `iota`, where order can matter. Put `// ! unsorted: <reason>` on or above anything whose order matters to exempt it. Sorting other structs still changes their reflection order. `god vet` also requires gofmt formatting.
 
 ### Specs

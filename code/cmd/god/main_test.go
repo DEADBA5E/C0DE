@@ -14,16 +14,16 @@ func TestGoArgs(t *testing.T) {
 			name     string
 			want     []string
 		}{
-			{command: "test", name: "defaults", want: []string{"test", "./code/..."}},
-			{args: []string{"-v"}, command: "test", name: "verbose", want: []string{"test", "-v", "./code/..."}},
-			{args: []string{"-v", "-run", "TestSpec/shape", "-count=1"}, command: "test", name: "flag values", want: []string{"test", "-v", "-run", "TestSpec/shape", "-count=1", "./code/..."}},
+			{command: "test", name: "defaults", want: []string{"test", "./...", "./code/..."}},
+			{args: []string{"-v"}, command: "test", name: "verbose", want: []string{"test", "-v", "./...", "./code/..."}},
+			{args: []string{"-v", "-run", "TestSpec/shape", "-count=1"}, command: "test", name: "flag values", want: []string{"test", "-v", "-run", "TestSpec/shape", "-count=1", "./...", "./code/..."}},
 			{args: []string{"-v", "./code/spec"}, command: "test", name: "explicit packages", want: []string{"test", "-v", "./code/spec"}},
 			{args: []string{"-sorted.effects", "./code/spec"}, command: "fix", name: "analyzer bool flag", want: []string{"fix", "-sorted.effects", "./code/spec"}},
-			{args: []string{"-coverprofile", "./c.out"}, command: "test", name: "flag value path", want: []string{"test", "-coverprofile", "./c.out", "./code/..."}},
+			{args: []string{"-coverprofile", "./c.out"}, command: "test", name: "flag value path", want: []string{"test", "-coverprofile", "./c.out", "./...", "./code/..."}},
 			{args: []string{"-o", "./x", "-v", "./code/spec"}, command: "test", name: "flag value path then package", want: []string{"test", "-o", "./x", "-v", "./code/spec"}},
-			{args: []string{"-coverprofile=./c.out"}, command: "test", name: "equals flag value", want: []string{"test", "-coverprofile=./c.out", "./code/..."}},
+			{args: []string{"-coverprofile=./c.out"}, command: "test", name: "equals flag value", want: []string{"test", "-coverprofile=./c.out", "./...", "./code/..."}},
 			{args: []string{"dead/code/spec"}, command: "vet", name: "module path package", want: []string{"vet", "dead/code/spec"}},
-			{args: []string{"-v"}, command: "vet", defaults: []string{"-vettool=/bin/deadcode"}, name: "tool defaults first", want: []string{"vet", "-vettool=/bin/deadcode", "-v", "./code/..."}},
+			{args: []string{"-v"}, command: "vet", defaults: []string{"-vettool=/bin/deadcode"}, name: "tool defaults first", want: []string{"vet", "-vettool=/bin/deadcode", "-v", "./...", "./code/..."}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
