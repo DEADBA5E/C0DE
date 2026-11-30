@@ -1,0 +1,30 @@
+{
+  "base": "de7068ad77eb8cd180179a91e787fed910d41d13",
+  "commit": "9d945924d5b455f47a51fb2d55a95baafe7d158a",
+  "cost_usd": 0.6242225,
+  "findings": [
+    {
+      "file": "ui/ui.go",
+      "line": 51,
+      "message": "Every path that is not an API route now falls through to the Doors page at \"/\". A mistyped or unknown API path such as GET /taskz returns 200 with the todo page's HTML instead of a 404. API clients that get a path wrong will receive HTML where they expect a JSON error, which is confusing to debug.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/hooks.go",
+      "line": 205,
+      "message": "patchFile only matches `*** Add File:` and `*** Update File:`. A Codex patch that renames a file with `*** Move to: x.go` (for example from a .txt to a .go file) is not seen as a Go edit, so god vet does not run after that edit.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 29,
+      "message": "The usage text for `hook` still says \"run a git or Claude Code hook\", but agent-edit and agent-stop now serve Codex too. `god` will therefore under-describe the command.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This change puts the todo page and the API on one server on :8080. The page and the API share one task service, which uses OnChange to push API edits to open pages. It also adds goose migrations, GET /tasks paging, god dev with air, and Codex hooks. It looks safe, and new tests cover the main paths; I found only minor issues.",
+  "tree": "de1503b5b6a2be778d32331d636cfdaec24802a5",
+  "version": 1
+}
