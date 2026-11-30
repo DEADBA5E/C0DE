@@ -7,6 +7,11 @@ dead/code/cmd/god
       new commit cannot claim earlier areas
       reword with nothing staged
       stale marker is cleared
+  TestColorFlag
+    outputs
+      pipe
+      terminal
+      terminal with NO_COLOR
   TestCommitMessage
     amend detection
       abbreviated amend
