@@ -99,13 +99,17 @@ func TestInit(t *testing.T) {
 			t.Skip("runs git")
 		}
 		tests := []struct {
+			chmod   string
 			edit    string
 			name    string
+			repair  bool
 			wantErr string
 		}{
 			{name: "fresh"},
 			{edit: ".github/workflows/gate.yml", name: "edited workflow", wantErr: ".github/workflows/gate.yml"},
 			{edit: "AGENTS.md", name: "edited agents section", wantErr: "AGENTS.md"},
+			{chmod: ".githooks/pre-push", name: "hook not executable", wantErr: ".githooks/pre-push"},
+			{chmod: ".githooks/pre-push", name: "init repairs hook", repair: true},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -123,6 +127,16 @@ func TestInit(t *testing.T) {
 						t.Fatal(err)
 					}
 					if err := os.WriteFile(tc.edit, []byte(strings.Replace(string(data), "god", "dog", 1)), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc.chmod != "" {
+					if err := os.Chmod(tc.chmod, 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc.repair {
+					if err := initCmd(nil); err != nil {
 						t.Fatal(err)
 					}
 				}

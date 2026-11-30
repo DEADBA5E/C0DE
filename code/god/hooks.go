@@ -35,7 +35,7 @@ func hooksCmd(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, []byte(shim(name)), 0o755); err != nil {
+		if err := write(path, []byte(shim(name)), 0o755); err != nil {
 			return err
 		}
 	}

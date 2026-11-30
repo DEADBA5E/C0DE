@@ -82,7 +82,7 @@ func initCmd(args []string) error {
 			fmt.Printf("skipped %s: run git config god.approvalKey \"ssh-ed25519 ...\" first\n", file.path)
 			continue
 		}
-		if bytes.Equal(current, want) {
+		if bytes.Equal(current, want) && file.modeOK() {
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(file.path), 0o755); err != nil {
@@ -114,7 +114,7 @@ func initCheck() error {
 		if err != nil {
 			return err
 		}
-		if !bytes.Equal(current, want) {
+		if !bytes.Equal(current, want) || !file.modeOK() {
 			stale = append(stale, file.path)
 		}
 	}
@@ -131,6 +131,14 @@ func (f scaffoldFile) contents() ([]byte, []byte, error) {
 	}
 	want, err := f.want(current)
 	return current, want, errors.Wrap(err, f.path)
+}
+
+func (f scaffoldFile) modeOK() bool {
+	if f.mode == 0 {
+		return true
+	}
+	info, err := os.Stat(f.path)
+	return err == nil && info.Mode().Perm()&0o100 != 0
 }
 
 func fixed(content string) func([]byte) ([]byte, error) {

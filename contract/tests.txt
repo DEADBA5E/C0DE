@@ -304,6 +304,8 @@ github.com/DEADBA5E/tools/code/god
       edited agents section
       edited workflow
       fresh
+      hook not executable
+      init repairs hook
     gitignore
       complete
       missing
