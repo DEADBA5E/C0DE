@@ -1,0 +1,30 @@
+{
+  "base": "4ef5d4a0fcc0638041c1265b702db99d0d5109ef",
+  "commit": "783f4771461a1ce5f5296a078c963781be9e7785",
+  "cost_usd": 0.3527937,
+  "findings": [
+    {
+      "file": "doc/code.md",
+      "line": 44,
+      "message": "The docs say \"a pull request cannot loosen its own checks\", but only `god commits` in gate.yml reads the base config. check.yml runs `god contract check` with the pull request's own `.config/god.jsonc`, so a PR that sets `contracts.enabled: false` skips its own contract check. With approvals off (the default), that change needs no approval. Either narrow the claim to commit messages and approved repos, or read `contracts.enabled` from the base in CI.",
+      "severity": "advice"
+    },
+    {
+      "file": "783f477",
+      "line": 0,
+      "message": "The commit message has the same overclaim: \"The gate reads the file from the base branch, so a pull request can't loosen its own checks\". That holds only for the commit message check. Contract and test budget settings come from the pull request's own tree in check.yml and in the local hooks, so readers will think every check is protected when only one is.",
+      "severity": "advice"
+    },
+    {
+      "file": "rnc/rnc.go",
+      "line": 0,
+      "message": "This commit is large. It bundles configurable checks, removing the Contract: trailer, new test budgets and a new grammar language with a goldmark dependency for `commits.style`. The RNC matcher is a separate feature, so splitting it into its own commit would make each change easier to review and revert.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds `.config/god.jsonc`. With it, a repo can loosen or turn off the commit message, contract and `-short` test budget checks. It also drops the Contract: trailer and adds an RNC-style matcher for message structure. The code looks correct, but the docs and commit message say more than the code delivers: only the commit message check reads the config from the base branch.",
+  "tree": "627d85276c8d82f637e7a7e6a7fc9e0e0e6ec057",
+  "version": 1
+}
