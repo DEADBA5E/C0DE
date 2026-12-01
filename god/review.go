@@ -72,7 +72,7 @@ func verify(n *note, approvalNeeded bool, approved *approval) error {
 	case len(n.blocking()) != 0:
 		return errors.Newf("review has %d blocking findings; fix them, commit, and run god review", len(n.blocking()))
 	case approvalNeeded && approved == nil:
-		return errors.New("contract/ or the trust files (.github/allowed_signers, .github/workflows) changed in ways that need human approval (anything but new tests in a contract/tests.txt); run god review approve")
+		return errors.New("contract/ or the trust files (.config/god.jsonc, .github/allowed_signers, .github/workflows) changed in ways that need human approval (anything but new tests in a contract/tests.txt); run god review approve")
 	}
 	return nil
 }
@@ -116,7 +116,7 @@ func writeNote(n *note) error {
 	return writeObjectNote(n.Tree, n)
 }
 
-var trustPaths = []string{".github/allowed_signers", ".github/workflows"}
+var trustPaths = []string{configFile, ".github/allowed_signers", ".github/workflows"}
 
 func protectedPaths(base, sha string) ([]string, error) {
 	dirs, err := contractDirs(base, sha)

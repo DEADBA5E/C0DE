@@ -270,7 +270,6 @@ func TestAmend(t *testing.T) {
 			want     string
 		}{
 			{amend: true, message: "spec: reject guards\n", name: "amend keeps the amended commit's areas", previous: "code/spec/a.go", staged: "code/cmd/god/b.go"},
-			{amend: true, message: "cmd/god: reject guards\n", name: "amend keeps the contract trailer rule", previous: "contract/tests.txt", staged: "code/cmd/god/b.go", want: "Contract: why"},
 			{message: "spec: reject guards\n", name: "new commit cannot claim earlier areas", previous: "code/spec/a.go", staged: "code/cmd/god/b.go", want: "area \"spec\" is not changed"},
 			{message: "spec: reword the title\n", name: "reword with nothing staged", previous: "code/spec/a.go"},
 			{first: true, message: "spec: start\n", name: "first commit", staged: "code/spec/a.go"},
@@ -334,6 +333,8 @@ func TestCommits(t *testing.T) {
 			t.Skip("runs git")
 		}
 		tests := []struct {
+			author   string
+			config   string
 			messages []string
 			name     string
 			spaced   bool
@@ -342,12 +343,19 @@ func TestCommits(t *testing.T) {
 			{messages: []string{"spec: add a check\n"}, name: "good"},
 			{messages: []string{"spec: add a check\n", "Fix things.\n"}, name: "one bad", want: "1 of the commits"},
 			{messages: []string{"errs: claim another area\n"}, name: "area from the commit's own files", want: "area \"errs\" is not changed"},
-			{messages: []string{"spec: change contract\n"}, name: "contract needs a trailer", want: "Contract: why"},
+			{messages: []string{"contract: add a test\n"}, name: "contract needs no trailer"},
+			{author: "dependabot[bot] <bot@example.com>", messages: []string{"Bump x from 1 to 2\n"}, name: "skipped author"},
+			{config: `{"commits": {"areas": false}}`, messages: []string{"Fix things\n"}, name: "base config"},
+			{messages: []string{"Turn off areas in config\n"}, name: "change cannot loosen its own check", want: "must start with \"area: \""},
 			{messages: []string{"doc: add a spaced file\n"}, name: "path with spaces", spaced: true},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				gitRepo(t)(map[string]string{"README.md": "x\n"})
+				files := map[string]string{"README.md": "x\n"}
+				if tc.config != "" {
+					files[configFile] = tc.config
+				}
+				gitRepo(t)(files)
 				run := func(args ...string) {
 					if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
 						t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
@@ -358,21 +366,27 @@ func TestCommits(t *testing.T) {
 					t.Fatal(err)
 				}
 				for i, message := range tc.messages {
-					file := "code/spec/spec.go"
+					file, content := "code/spec/spec.go", strings.Repeat("x", i+1)
 					switch {
 					case strings.Contains(message, "contract"):
 						file = "contract/tests.txt"
+					case strings.Contains(message, "config"):
+						file, content = configFile, `{"commits": {"areas": false}}`
 					case tc.spaced:
 						file = "doc/release notes.md"
 					}
 					if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 						t.Fatal(err)
 					}
-					if err := os.WriteFile(file, []byte(strings.Repeat("x", i+1)), 0o644); err != nil {
+					if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
 						t.Fatal(err)
 					}
 					run("add", "-A")
-					run("commit", "-q", "-m", message)
+					args := []string{"commit", "-q", "-m", message}
+					if tc.author != "" {
+						args = append(args, "--author", tc.author)
+					}
+					run(args...)
 				}
 				run("checkout", "-q", "-b", "side", base)
 				run("commit", "-q", "--allow-empty", "-m", "all: side work\n")

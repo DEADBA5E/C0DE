@@ -10,26 +10,34 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/DEADBA5E/C0DE/rnc"
 	"github.com/cockroachdb/errors"
 )
 
-const (
-	commitFormat = `want:
+func commitFormat(cfg commitConfig) string {
+	title, body := "summary", "Optional body."
+	if cfg.Areas {
+		title = "area[, area]: summary in lowercase, imperative, no period"
+	}
+	if cfg.Width > 0 {
+		body = fmt.Sprintf("Optional body wrapped at %d columns.", cfg.Width)
+	}
+	text := fmt.Sprintf(`want:
 
-  area[, area]: summary in lowercase, imperative, no period
+  %s
 
-  Optional body wrapped at 72 columns.
+  %s
 
 Write it like a user-facing release note: what changes for people using
-the code and why, not how the code changed; the diff already shows that.
-
-  Contract: why contract/ changed (required when it changes)
-
-areas are changed package paths, relative to their module when it is not at the root (such as spec or cmd/god), top-level directories (such as doc or contract), or all`
-	contractTrail = "Contract:"
-	maxBodyLine   = 72
-	maxTitle      = 72
-)
+the code and why, not how the code changed; the diff already shows that.`, title, body)
+	if cfg.Areas {
+		text += "\n\nareas are changed package paths, relative to their module when it is not at the root (such as spec or cmd/god), top-level directories (such as doc or contract), or all"
+	}
+	if cfg.style != nil {
+		text += fmt.Sprintf("\n\nas markdown with the title as an h1, the message must match commits.style in %s: %s", configFile, cfg.Style)
+	}
+	return text
+}
 
 func area(file string) string {
 	dir := path.Dir(file)
@@ -82,7 +90,7 @@ func cleanMessage(message string) []string {
 	return lines
 }
 
-func checkMessage(message string, files []string) error {
+func checkMessage(message string, files []string, cfg commitConfig) error {
 	lines := cleanMessage(message)
 	if len(lines) == 0 {
 		return errors.New("empty commit message")
@@ -94,57 +102,59 @@ func checkMessage(message string, files []string) error {
 		}
 	}
 	var problems []string
-	if n := utf8.RuneCountInString(title); n > maxTitle {
-		problems = append(problems, fmt.Sprintf("title is %d characters; at most %d", n, maxTitle))
+	if n := utf8.RuneCountInString(title); cfg.Width > 0 && n > cfg.Width {
+		problems = append(problems, fmt.Sprintf("title is %d characters; at most %d", n, cfg.Width))
 	}
-	prefix, summary, ok := strings.Cut(title, ": ")
-	allowed := append(areas(files), "all")
-	if !ok || prefix == "" {
-		problems = append(problems, "title must start with \"area: \"")
-	} else {
-		for _, a := range strings.Split(prefix, ", ") {
-			if !slices.Contains(allowed, a) {
-				problems = append(problems, fmt.Sprintf("area %q is not changed by this commit; changed: %s", a, strings.Join(allowed, ", ")))
-			}
-		}
-		first, _ := utf8.DecodeRuneInString(summary)
-		switch {
-		case summary == "":
-			problems = append(problems, "summary is empty")
-		case unicode.IsUpper(first):
-			problems = append(problems, "summary must start in lowercase")
-		case strings.HasSuffix(summary, "."):
-			problems = append(problems, "summary must not end with a period")
-		}
+	if cfg.Areas {
+		problems = append(problems, titleProblems(title, files)...)
 	}
 	if len(lines) > 1 && lines[1] != "" {
 		problems = append(problems, "second line must be blank")
 	}
 	for i, line := range lines[1:] {
-		if n := utf8.RuneCountInString(line); n > maxBodyLine && strings.Contains(line, " ") && !trailer(line) {
-			problems = append(problems, fmt.Sprintf("line %d is %d characters; wrap at %d", i+2, n, maxBodyLine))
+		if n := utf8.RuneCountInString(line); cfg.Width > 0 && n > cfg.Width && strings.Contains(line, " ") && !trailer(line) {
+			problems = append(problems, fmt.Sprintf("line %d is %d characters; wrap at %d", i+2, n, cfg.Width))
 		}
 	}
-	if slices.ContainsFunc(files, inContract) {
-		if !slices.ContainsFunc(lines[1:], func(l string) bool {
-			return strings.HasPrefix(l, contractTrail) && strings.TrimSpace(strings.TrimPrefix(l, contractTrail)) != ""
-		}) {
-			problems = append(problems, "contract/ changed; add a \"Contract: why\" trailer")
+	if cfg.style != nil {
+		doc := "# " + title + "\n\n" + strings.Join(lines[1:], "\n")
+		if err := rnc.Match([]byte(doc), cfg.style); err != nil {
+			problems = append(problems, "structure: "+err.Error())
 		}
 	}
 	if len(problems) != 0 {
-		return errors.Newf("commit message:\n  %s\n\n%s", strings.Join(problems, "\n  "), commitFormat)
+		return errors.Newf("commit message:\n  %s\n\n%s", strings.Join(problems, "\n  "), commitFormat(cfg))
 	}
 	return nil
+}
+
+func titleProblems(title string, files []string) []string {
+	var problems []string
+	prefix, summary, ok := strings.Cut(title, ": ")
+	if !ok || prefix == "" {
+		return []string{"title must start with \"area: \""}
+	}
+	allowed := append(areas(files), "all")
+	for _, a := range strings.Split(prefix, ", ") {
+		if !slices.Contains(allowed, a) {
+			problems = append(problems, fmt.Sprintf("area %q is not changed by this commit; changed: %s", a, strings.Join(allowed, ", ")))
+		}
+	}
+	first, _ := utf8.DecodeRuneInString(summary)
+	switch {
+	case summary == "":
+		problems = append(problems, "summary is empty")
+	case unicode.IsUpper(first):
+		problems = append(problems, "summary must start in lowercase")
+	case strings.HasSuffix(summary, "."):
+		problems = append(problems, "summary must not end with a period")
+	}
+	return problems
 }
 
 func trailer(line string) bool {
 	key, value, ok := strings.Cut(line, ": ")
 	return ok && value != "" && !strings.Contains(key, " ")
-}
-
-func inContract(file string) bool {
-	return slices.ContainsFunc(modules, func(module string) bool { return strings.HasPrefix(file, contractPath(module)+"/") })
 }
 
 func changedFiles(rev string) ([]string, error) {
@@ -235,6 +245,10 @@ func amend(message string) (bool, error) {
 }
 
 func commitMsg(file string) error {
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return err
@@ -245,13 +259,13 @@ func commitMsg(file string) error {
 	}
 	amending, err := amend(string(data))
 	if err != nil || !amending {
-		return errors.CombineErrors(err, checkMessage(string(data), files))
+		return errors.CombineErrors(err, checkMessage(string(data), files, cfg.Commits))
 	}
 	amended, err := changedFiles("HEAD~1")
 	if err != nil {
 		return err
 	}
-	return checkMessage(string(data), append(files, amended...))
+	return checkMessage(string(data), append(files, amended...), cfg.Commits)
 }
 
 func prepareCommitMsg(file, source, sha string) error {
@@ -267,6 +281,10 @@ func prepareCommitMsg(file, source, sha string) error {
 	}
 	if source != "" {
 		return nil
+	}
+	cfg, err := loadConfig()
+	if err != nil || !cfg.Commits.Areas {
+		return err
 	}
 	files, err := stagedFiles()
 	if err != nil || len(files) == 0 {
@@ -293,6 +311,10 @@ func commitsCmd(args []string) error {
 	if err != nil {
 		return err
 	}
+	cfg, err := loadConfigAt(baseTip(sha, *baseFlag))
+	if err != nil {
+		return err
+	}
 	revs := base + ".." + sha
 	if base == emptyTree {
 		revs = sha
@@ -303,15 +325,19 @@ func commitsCmd(args []string) error {
 	}
 	var failed []string
 	for _, commit := range strings.Split(out, "\n") {
-		message, err := git("log", "-1", "--format=%B", commit)
+		logged, err := git("log", "-1", "--format=%an%x00%B", commit)
 		if err != nil {
 			return err
+		}
+		author, message, _ := strings.Cut(logged, "\x00")
+		if slices.Contains(cfg.Commits.SkipAuthors, author) {
+			continue
 		}
 		files, err := git("diff-tree", "-z", "--root", "--no-commit-id", "--name-only", "--no-renames", "-r", commit)
 		if err != nil {
 			return err
 		}
-		if err := checkMessage(message, strings.FieldsFunc(files, func(r rune) bool { return r == 0 })); err != nil {
+		if err := checkMessage(message, strings.FieldsFunc(files, func(r rune) bool { return r == 0 }), cfg.Commits); err != nil {
 			title, _, _ := strings.Cut(message, "\n")
 			failed = append(failed, fmt.Sprintf("%.12s %s\n%v", commit, title, err))
 		}
