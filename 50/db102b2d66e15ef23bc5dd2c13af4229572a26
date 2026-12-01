@@ -1,0 +1,18 @@
+{
+  "base": "f5c7b9e23aebbfd974ec6edc99dba14f3ccdfd1e",
+  "commit": "9f4ad0692b8f196cec4accf9f6d8cc958e27ecc5",
+  "cost_usd": 0.5988257000000001,
+  "findings": [
+    {
+      "file": "code/cmd/contract/main.go",
+      "line": 62,
+      "message": "moduleContracts gets api.yaml and db.sql by running the module's own cmd/contract, api.Spec and db.Dump. None of those are under protectedPaths (only contract/, .github/allowed_signers and .github/workflows are). An agent could change db/schema.sql or the handlers and also make cmd/contract keep printing the old output. `god contract check` would still pass and no human approval would be asked for, which defeats the purpose of the 'Contract:' section. Consider protecting the contract generators too, or building the generator from the base branch, the way the gate builds god.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds a SQLite/sqlc-backed tasks API served by Huma, two new vet analyzers (schema, apitypes), and per-module contract generation that writes api.yaml and db.sql. The API and analyzers look correct and are tested; the one concern is that the new contract generation runs code that is not itself protected.",
+  "tree": "50db102b2d66e15ef23bc5dd2c13af4229572a26",
+  "version": 1
+}

@@ -1,0 +1,17 @@
+{
+  "base": "12776eef98a9f09a992fc9f32993359e074a1ff6",
+  "commit": "df14a5fa6ced7faf8661a65178d47888110c94a8",
+  "findings": [
+    {
+      "file": "god/review.go",
+      "line": 402,
+      "message": "The reviewer tests cover only Claude output. Add Codex cases for an empty findings array, a blocking finding, and a missing findings field so regressions that reject clean reviews or let incomplete results pass are caught.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "codex",
+  "summary": "This change lets users opt into Codex reviews and keeps Claude as the default. I found no blocking issues in the code review. I verified the Codex flags against local CLI help but did not run a live review.",
+  "tree": "5fffa389d3cdc344a3ec1aaba6dab651411aff48",
+  "version": 1
+}

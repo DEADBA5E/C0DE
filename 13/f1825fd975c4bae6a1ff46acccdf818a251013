@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "commit": "87e80b5f4ca3c3a0e15a323f1349aded40e93053",
+  "tree": "13f1825fd975c4bae6a1ff46acccdf818a251013",
+  "base": "3cc4fb600b67cfd32279da85a5be53f103380dfc",
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "cost_usd": 0.8060293000000001,
+  "summary": "This commit adds god: custom analyzers for comments, errors and test shape, a contract/tests.txt test inventory, git and Claude Code hooks, and agent review stored in git notes. Most of it is sound, but the commit-msg hook rejects valid messages on `git commit --amend` and reword.",
+  "findings": [
+    {
+      "severity": "blocking",
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 140,
+      "message": "stagedFiles runs `git diff --cached` against HEAD, but on `git commit --amend` (and rebase reword) HEAD is the commit being amended. With nothing newly staged, only `all` is allowed, so rewording `spec: ...` fails with \"area not changed\", and a contract/ change already in the amended commit no longer requires the Contract trailer. Diff against HEAD's parent when amending, or check the commit's full change set."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/review.go",
+      "line": 394,
+      "message": "When /dev/tty can't be opened, confirm falls back to stdin, which is the case in an agent's non-interactive shell. So `echo y | god review approve` lets an agent approve its own contract/ changes, which defeats the human-approval gate. Refuse to approve when there is no terminal."
+    },
+    {
+      "severity": "advice",
+      "file": "doc/code.md",
+      "line": 50,
+      "message": "The doc's example spec doesn't compile: `name` is an int passed to t.Run, and the final t.Run call is missing `)`. It also declares the `tests` table outside its group, which manifest.go:323 rejects (\"table must be a literal or a local variable…\"). Agents that copy this documented shape will get errors from `god contract generate`."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/review.go",
+      "line": 168,
+      "message": "Reviews are keyed by tree and reused without -force. A commit that only rewords its message, or reaches the same tree from a different base, inherits the old review: its new message and base are never checked against doc/review.md. Store the reviewed commit message or base with the note and re-review when they differ."
+    },
+    {
+      "severity": "advice",
+      "file": "87e80b5",
+      "line": 0,
+      "message": "Against the checklist's right-size question: about 3,400 lines bundle three analyzers, the manifest generator and differ, hooks, and the review/notes workflow in one commit. Splitting them into separate vertical slices (for example analyzers, then contract, then hooks and review) would make each piece reviewable."
+    }
+  ],
+  "reviewed": true
+}

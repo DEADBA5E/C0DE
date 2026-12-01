@@ -1,0 +1,24 @@
+{
+  "base": "f63720b47f835c83f410630eba18bc0e41ca1925",
+  "commit": "fa4404d759c6d18b243fd9acecf43bf7f7dc052f",
+  "cost_usd": 1.7707548,
+  "findings": [
+    {
+      "file": "god/dev.go",
+      "line": 41,
+      "message": "`god dev` used to keep air from watching god's source (the `code` module). Now god is the root module (`.`), so nothing is excluded. Any edit to god/, spec/, errs/ or the other analyzers rebuilds and restarts the tasks server for no reason. Consider watching only the module that holds the chosen command, or excluding the other workspace modules.",
+      "severity": "advice"
+    },
+    {
+      "file": "god/main_test.go",
+      "line": 92,
+      "message": "The \"god source\" case in TestFindTool still models the old layout: root `module dead`, with god in a `code` module. No case covers this repo's new layout, where the root module both holds god and declares `tool .../cmd/god`, alongside a nested app module. The layout the repo now depends on is only covered indirectly by \"own god\".",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Moves god and its analyzers to the repo root as module github.com/DEADBA5E/C0DE, moves the tasks app into its own app/ module, and makes `god dev` find cmd/server in any workspace module. The renames are mechanical and look consistent, and the devCommand change is tested. It looks safe to merge.",
+  "tree": "679153fda1395fd541f5bb05230f398045c385d5",
+  "version": 1
+}

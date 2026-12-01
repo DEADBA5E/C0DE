@@ -1,0 +1,24 @@
+{
+  "base": "22a9194617bea494afc5219c0aa17d6ed1dcc934",
+  "commit": "209c66304e87001422707b63b0900c5249c4f2f5",
+  "cost_usd": 1.2741648,
+  "findings": [
+    {
+      "file": "cmd/ui/auth.go",
+      "line": 56,
+      "message": "When Claude returns 401, RoundTrip only clears the cached token and passes the 401 back. The chat turn that hit the expired token still fails, and only the next request gets a fresh token, which falls short of what the commit message promises. Close the response, fetch a new token and retry once (this request has a body, so it needs GetBody to resend), and add a test with a fake transport, since this behavior has none.",
+      "severity": "advice"
+    },
+    {
+      "file": "209c663",
+      "line": 0,
+      "message": "The commit is about god fetching gox, but it also slips in a fix to how the todo page handles ant tokens, in its last sentence. That is a separate change for a different audience. Split it into its own `cmd/ui:` commit so the release notes read cleanly and the fix can be reverted on its own.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds a shared tasks service and a todo page with a Claude agent. It also has god download and checksum-verify the pinned gox release itself, so nobody installs gox by hand. The core paths look correct and are tested; the only issues are that the ant-token refresh never retries the rejected request, and the commit message lumps that unrelated fix in with the gox change.",
+  "tree": "c2cff64299741480dad8d9a84653ac4dab178cb3",
+  "version": 1
+}

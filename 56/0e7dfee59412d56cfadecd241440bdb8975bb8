@@ -1,0 +1,18 @@
+{
+  "base": "e9de3191f2420d483098ec6a4921f7173c9f9478",
+  "commit": "19c8c032687ce10bb5ca33833cbed814ef6656d2",
+  "cost_usd": 1.4364497,
+  "findings": [
+    {
+      "file": "code/god/init.go",
+      "line": 136,
+      "message": "modeOK requires hook shims to be exactly 0o755 (`info.Mode().Perm() == f.mode`), but git checkout and `god hooks install` apply the user's umask. With umask 077 (0700) or 002 (0775), `god vet` reports .githooks/* as drifted on a fresh clone even though git runs the hooks. The commit says it checks whether a hook lost its executable bit, so check only that bit, for example `info.Mode().Perm()\u00260o111 == 0o111`.",
+      "severity": "blocking"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This range turns god into a library other repos can install, with `god init`, its drift check and module-aware commit areas, and contract/ changes only to follow the moved test packages. It is mostly sound, but the check for non-executable hooks requires mode exactly 0755, so `god vet` can fail on a clean checkout.",
+  "tree": "560e7dfee59412d56cfadecd241440bdb8975bb8",
+  "version": 1
+}

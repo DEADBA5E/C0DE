@@ -1,0 +1,24 @@
+{
+  "base": "e9de3191f2420d483098ec6a4921f7173c9f9478",
+  "commit": "ebddb5034efd3edd60d6d35a529ee59b967b11b3",
+  "cost_usd": 1.5416899,
+  "findings": [
+    {
+      "file": "code/god/init.go",
+      "line": 84,
+      "message": "`god init` skips any file whose contents already match, and `initCheck` only compares contents, so a `.githooks` shim that has lost its executable bit is never repaired and never reported. Git then silently ignores that hook (commit-msg, pre-commit and so on), even though `god vet` says the repo is in line. Compare the file mode for files that set `mode`, and rewrite them when it differs.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/spec/spec.go",
+      "line": 21,
+      "message": "`run` temporarily replaces `pass.Report` with a counting wrapper to learn whether `check` reported anything. Mutating the framework-owned Pass is unidiomatic and easy to break if `check` ever runs concurrently or exits early. Have `check` return whether it reported, and skip `testSpec` based on that.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Across the range, god becomes an importable library with `god init`, area detection by module, and a first-commit fix for the commit-msg hook. The first-commit fix works, and nothing blocking turned up; two minor issues are worth fixing.",
+  "tree": "8aa66d4f4998aeb030fb021fa48c16de821371e3",
+  "version": 1
+}

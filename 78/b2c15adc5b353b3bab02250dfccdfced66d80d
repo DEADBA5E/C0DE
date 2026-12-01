@@ -1,0 +1,18 @@
+{
+  "base": "cf4cebb4ac630c1fb9a3cbd2ef8a27df209a21ff",
+  "commit": "a68fb250521bff66499a992046352336ce7c6c4b",
+  "cost_usd": 0.31982510000000003,
+  "findings": [
+    {
+      "file": "code/spec/spec.go",
+      "line": 16,
+      "message": "The analyzer's Doc still says it requires 'Test/group/case hierarchies with table-driven cases', but groups can now skip the table and run one case in their own body. `go vet` help and the docs will describe a rule the analyzer no longer enforces.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Two changes: god now picks the god tool from the most specific nested module and treats more Go flags as taking a value, and the spec analyzer now allows a group with a single case and no table. Both are correct and tested, and the contract additions only list the new tests, so the change is safe.",
+  "tree": "78b2c15adc5b353b3bab02250dfccdfced66d80d",
+  "version": 1
+}

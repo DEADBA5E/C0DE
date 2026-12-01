@@ -1,0 +1,42 @@
+{
+  "base": "f5c7b9e23aebbfd974ec6edc99dba14f3ccdfd1e",
+  "commit": "c890bca2340fb07c887e99df3d139420b30c1f31",
+  "cost_usd": 0.5124580999999999,
+  "findings": [
+    {
+      "file": "code/cmd/contract/main.go",
+      "line": 61,
+      "message": "The contracts now come from `go run ./cmd/contract` in the root module, which agents can edit and which no review rule protects. An agent can make it print the previously approved api.yaml/db.sql while the real API or schema changes, so the contract approval would pass without human review. Consider generating the spec from protected code, or adding cmd/contract (and api.Spec/db.Dump) to protectedPaths.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/contract/main.go",
+      "line": 108,
+      "message": "`contract check` only compares files that a generator currently produces. If a module stops producing a file (say db.sql), the old copy stays in contract/ and the check still passes. Checking for extra files in contract/ would catch these orphaned contracts.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/schema/schema.go",
+      "line": 28,
+      "message": "lineComment removes everything from `--` to the end of the line, even inside string literals, and `/* */` comments are not stripped at all. A schema line like `DEFAULT '--'` loses its closing quote, so definitions() runs past the end of the column. A commented-out column inside `/* */` is still checked. Either case gives missed or false diagnostics. Strip comments in the same pass that tracks quotes.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/api/main.go",
+      "line": 37,
+      "message": "The http.Server has no ReadHeaderTimeout, so slow clients can hold connections open indefinitely (gosec G112). The default address is localhost, but `-addr` lets the server be exposed. Set ReadHeaderTimeout.",
+      "severity": "advice"
+    },
+    {
+      "file": "c890bca",
+      "line": 0,
+      "message": "The commit bundles the tasks API, two unrelated vet analyzers and a new contract-generation mechanism. The analyzers and the cmd/contract plumbing each stand alone and could be separate commits. That would make each easier to review and revert, especially the contract-trust change.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds a SQLite/sqlc tasks API served by Huma, two new vet analyzers (schema, apitypes), and per-module contract generation that writes api.yaml and db.sql. The API and storage look correct and tested. The remaining issues are gaps in the contract check, parsing edge cases in the schema analyzer, and the commit's size.",
+  "tree": "1e7a1bdffb56c01b255d974186bbeb604baed544",
+  "version": 1
+}

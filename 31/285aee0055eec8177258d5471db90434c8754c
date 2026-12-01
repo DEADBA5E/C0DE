@@ -1,0 +1,24 @@
+{
+  "base": "22a9194617bea494afc5219c0aa17d6ed1dcc934",
+  "commit": "effdb1b94a58ddf6355ed5df8ad5b8e6281158fb",
+  "cost_usd": 0.8750174,
+  "findings": [
+    {
+      "file": "cmd/ui/main.go",
+      "line": 41,
+      "message": "The threads database is opened with a bare sql.Open, without the SetMaxOpenConns(1) that db.Open uses for tasks.db, and without a busy timeout. Two chat writes at the same moment (two tabs, or a tool call while a message is saved) can fail with SQLITE_BUSY \"database is locked\".",
+      "severity": "advice"
+    },
+    {
+      "file": "ui/ui.go",
+      "line": 42,
+      "message": "Every request gets the same App, and all chat history is stored under User(\"local\"), so every visitor shares one task list and one chat thread, all running on the owner's Anthropic credentials. That's fine on the default localhost address, but `-addr` can bind any interface, so either keep it to loopback or note the risk in the flag help or README.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Across these three commits, task rules move into a shared tasks.Service, a gox/Doors todo page with a Claude agent is added, god learns to fetch and check gox itself, and generated files are collapsed in GitHub diffs. The change looks sound; the two findings are advice-level and both concern the new cmd/ui server.",
+  "tree": "31285aee0055eec8177258d5471db90434c8754c",
+  "version": 1
+}
