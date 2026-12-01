@@ -30,6 +30,7 @@ func TestShort(t *testing.T) {
 	})
 	t.Run("report", func(t *testing.T) {
 		tests := []struct {
+			config   string
 			events   string
 			name     string
 			verbose  bool
@@ -45,9 +46,12 @@ func TestShort(t *testing.T) {
 {"Action":"pass","Package":"p","Test":"TestA","Elapsed":0.01}`, name: "verbose", verbose: true, want: "=== RUN   TestA\n"},
 			{events: `{"Action":"output","Package":"p","Test":"TestA","Output":"--- FAIL: TestA\n"}
 {"Action":"fail","Package":"p","Test":"TestA","Elapsed":0.01}`, name: "failure output", want: "--- FAIL: TestA\n"},
-			{events: `{"Action":"pass","Package":"p","Test":"TestA","Elapsed":0.25}`, name: "slow test", wantSlow: []string{"p TestA 0.25s"}},
-			{events: `{"Action":"pass","Package":"p","Test":"TestA/group","Elapsed":0.25}`, name: "slow subtest counts toward its test"},
-			{events: `{"Action":"pass","Package":"p","Elapsed":2.5}`, name: "slow package", wantSlow: []string{"p 2.50s"}},
+			{events: `{"Action":"pass","Package":"p","Test":"TestA","Elapsed":1.25}`, name: "slow test", wantSlow: []string{"p TestA 1.25s"}},
+			{events: `{"Action":"pass","Package":"p","Test":"TestA/group","Elapsed":1.25}`, name: "slow subtest counts toward its test"},
+			{events: `{"Action":"pass","Package":"p","Elapsed":10.5}`, name: "slow package", wantSlow: []string{"p 10.50s"}},
+			{config: `{"test": {"budget": "2s"}}`, events: `{"Action":"pass","Package":"p","Test":"TestA","Elapsed":1.25}`, name: "raised budget"},
+			{config: `{"test": {"budget": "0", "packageBudget": "0"}}`, events: `{"Action":"pass","Package":"p","Test":"TestA","Elapsed":9}
+{"Action":"pass","Package":"p","Elapsed":9}`, name: "budget off"},
 			{events: `{"Action":"output","Package":"p","Test":"TestA","Output":"skip\n"}
 {"Action":"skip","Package":"p","Test":"TestA","Elapsed":5}`, name: "skipped"},
 			{events: `{"Action":"output","Package":"p","Test":"TestA","Output":"panic: boom\n"}
@@ -58,8 +62,12 @@ func TestShort(t *testing.T) {
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
+				cfg, err := parseConfig([]byte(tc.config))
+				if err != nil {
+					t.Fatal(err)
+				}
 				var out strings.Builder
-				slow, err := report(strings.NewReader(tc.events), &out, tc.verbose)
+				slow, err := report(strings.NewReader(tc.events), &out, tc.verbose, cfg.Test)
 				if err != nil {
 					t.Fatal(err)
 				}

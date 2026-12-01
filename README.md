@@ -37,7 +37,7 @@ go install tool
 god init          # hooks, agent settings, CI workflows, AGENTS.md section, .gitignore lines
 ```
 
-`god vet` fails when those files drift from what god writes; rerun `god init` after upgrading god. Make `check` and `gate` required checks on your main branch. Contract approvals are off by default; turn them on with `god review signer -add`, or ask for a code owner review with `god init -owner @you` (see [Approvals](doc/code.md#approvals)).
+`god vet` fails when those files drift from what god writes; rerun `god init` after upgrading god. Make `check` and `gate` required checks on your main branch. Contract approvals are off by default; turn them on with `god review signer -add`, or ask for a code owner review with `god init -owner @you` (see [Approvals](doc/code.md#approvals)). Loosen or turn off the commit message, contract and test budget checks in `.config/god.jsonc` (see [Configuration](doc/code.md#configuration)).
 
 To add your own analyzers, build your own god and pin it instead:
 
@@ -62,7 +62,7 @@ god dev             # run the server with live rebuilds
 god vet             # analyzers, gofmt, and stale gox or sqlc output
 god fix             # regenerate gox and sqlc output, apply fixes, gofmt
 god test            # all tests, including the browser test
-god test -short     # fast tests only; fails tests over 100ms
+god test -short     # fast tests only; fails tests over the budget (1s per test by default)
 god contract generate
 god review          # agent review of HEAD; pushing requires one
 god push            # push reviews, then the branch; use instead of git push

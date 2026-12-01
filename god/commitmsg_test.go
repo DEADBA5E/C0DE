@@ -90,17 +90,18 @@ func TestCommitMessage(t *testing.T) {
 		withModuleContract := append([]string{"code/contract/api.yaml"}, code...)
 		withContractCommand := append([]string{"code/cmd/contract/main.go"}, code...)
 		tests := []struct {
-			files []string
-			msg   string
-			name  string
-			want  string
+			config string
+			files  []string
+			msg    string
+			name   string
+			want   string
 		}{
 			{files: code, msg: "spec: reject misplaced guards\n", name: "title only"},
 			{files: code, msg: "spec, cmd/god: share flag parsing\n", name: "two areas"},
 			{files: code, msg: "all: rename module\n", name: "all"},
 			{files: code, msg: "spec: reject misplaced guards\n\nExplains why.\n\nCo-Authored-By: A Person <a@example.com>\n", name: "body and trailer"},
 			{files: code, msg: "spec: reject misplaced guards\n# Please enter the commit message\n", name: "git comments ignored"},
-			{files: withContract, msg: "spec: mark slow groups\n\nContract: groups skipped under -short are marked\n", name: "contract trailer"},
+			{files: withContract, msg: "spec: mark slow groups\n", name: "contract change needs no trailer"},
 			{files: code, msg: "fixup! anything goes\n", name: "fixup"},
 			{files: code, msg: "Revert \"spec: x\"\n", name: "revert"},
 			{files: code, msg: "# only comments\n", name: "empty", want: "empty commit message"},
@@ -112,14 +113,21 @@ func TestCommitMessage(t *testing.T) {
 			{files: code, msg: "spec: reject guards\nbody\n", name: "no blank line", want: "second line must be blank"},
 			{files: code, msg: "spec: reject guards\n\n" + strings.Repeat("word ", 20) + "\n", name: "long body line", want: "wrap at 72"},
 			{files: code, msg: "spec: reject guards\n\nhttps://example.com/" + strings.Repeat("x", 80) + "\n", name: "long url allowed"},
-			{files: withContract, msg: "spec: mark slow groups\n", name: "missing contract trailer", want: "Contract: why"},
-			{files: withContract, msg: "spec: mark slow groups\n\nContract:\n", name: "empty contract trailer", want: "Contract: why"},
-			{files: withModuleContract, msg: "spec: add an endpoint\n", name: "missing nested module contract trailer", want: "Contract: why"},
+			{files: withModuleContract, msg: "spec: add an endpoint\n", name: "nested module contract"},
+			{config: `{"commits": {"areas": false}}`, files: code, msg: "Fix things.\n", name: "areas off"},
+			{config: `{"commits": {"width": 0}}`, files: code, msg: "spec: " + strings.Repeat("x", 100) + "\n", name: "width off"},
+			{config: `{"commits": {"style": "start = h1, list+, paragraph?"}}`, files: code, msg: "spec: reject guards\n\n- one\n- two\n\nCo-Authored-By: A Person <a@example.com>\n", name: "style"},
+			{config: `{"commits": {"style": "start = h1, list+, paragraph?"}}`, files: code, msg: "spec: reject guards\n\nProse.\n", name: "style mismatch", want: "structure: expected list, got paragraph"},
+			{config: `{"commits": {"style": "start = h1, list+"}}`, files: code, msg: "spec: reject guards\n", name: "style missing body", want: "expected list, got end of document"},
 			{files: withContractCommand, msg: "cmd/contract, spec: print the schema\n", name: "contract command is not a contract"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				err := checkMessage(tc.msg, tc.files)
+				cfg, err := parseConfig([]byte(tc.config))
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = checkMessage(tc.msg, tc.files, cfg.Commits)
 				if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 					t.Fatalf("checkMessage = %v; want %q", err, tc.want)
 				}

@@ -10,7 +10,38 @@ The agents need fast and deterministic feedback and validation about the code th
 - `go test -short` after small harness turns
 - `go test` before commit and push
 
-`god hook` runs these: Claude Code and Codex run `god vet` after edits to Go, gox or SQL files and `fix`, `vet`, `test -short` and `contract check` before stopping (`.claude/settings.json`, `.codex/hooks.json`; Codex asks you to trust a project's hooks once, in `/hooks`). Git runs the same checks on the staged snapshot at commit, and on push runs `go test`, then requires an agent review (`god review`) of each pushed tree against the review checklist ([built into god](../god/checklist.md); a repo can replace it with its own `doc/review.md`). Reviews are git notes on the tree in `refs/notes/god-review`; `god push` pushes them before the branch so CI can find them. When the repo has `.github/allowed_signers`, a change to a module's `contract/`, `.github/allowed_signers` or `.github/workflows/` that does more than add tests to `contract/tests.txt` also needs a human `god review approve` (see [Approvals](#approvals)): it signs the approved contents with your SSH key (a Touch ID prompt with 1Password), so an agent cannot approve for you, and the approval covers those contents across later commits. Signatures are checked against `.github/allowed_signers` from the base revision. The `gate` workflow runs from the base branch (`pull_request_target`) with a god built from the base, and never runs the change's code, so a change can neither add its own approver nor weaken the check. The Touch ID prompt does not show what is signed: `god review approve` prints the contract diff and the hash of the contents it signs, so check them before you touch. Without a terminal, such as from a coding agent, `god review diff` saves the diff to `.god/approve/<approval>.diff` for the harness to show you, and `god review approve -diff <approval>` signs only if the diff is still the one you saw; the pull request's `contract/` diff on GitHub is an independent view of the same change. Only touch the prompt right after you asked for an approval. Any SSH agent that confirms each use works (1Password, Secretive, a YubiKey with touch required); one that signs silently would let an agent approve. Set `god.approvalKey`, plus `god.approvalAgent` for a non-default agent socket or `god.approvalHost` to sign on another machine over SSH, and run `god review signer -test` to check where the prompt appears. An approval covers those contents changed from that base, so rebasing onto a base with different contracts needs a new approval. Notes pushed after the branch, such as a maintainer's approval, need `god review push`, which also reruns a failed `gate`. `god hooks install` makes `git fetch` bring in others' reviews, so a tree someone already reviewed is not reviewed again. CI repeats vet, the contract check and every test, including the slow and browser ones, on each pull request (`check.yml`). The `gate` workflow (`gate.yml`) checks every commit message and fails unless the head commit has a passing review and any needed approval; make both required checks on `main`. Review notes can be written by anyone with push access, so the review gate catches mistakes and skipped steps, not a determined bypass; contract approvals are signed. CI reads notes only from this repository, so a maintainer reviews, approves and pushes the notes for a pull request from a fork.
+`god hook` runs these: Claude Code and Codex run `god vet` after edits to Go, gox or SQL files and `fix`, `vet`, `test -short` and `contract check` before stopping (`.claude/settings.json`, `.codex/hooks.json`; Codex asks you to trust a project's hooks once, in `/hooks`). Git runs the same checks on the staged snapshot at commit, and on push runs `go test`, then requires an agent review (`god review`) of each pushed tree against the review checklist ([built into god](../god/checklist.md); a repo can replace it with its own `doc/review.md`). Reviews are git notes on the tree in `refs/notes/god-review`; `god push` pushes them before the branch so CI can find them. When the repo has `.github/allowed_signers`, a change to a module's `contract/`, `.config/god.jsonc`, `.github/allowed_signers` or `.github/workflows/` that does more than add tests to `contract/tests.txt` also needs a human `god review approve` (see [Approvals](#approvals)): it signs the approved contents with your SSH key (a Touch ID prompt with 1Password), so an agent cannot approve for you, and the approval covers those contents across later commits. Signatures are checked against `.github/allowed_signers` from the base revision. The `gate` workflow runs from the base branch (`pull_request_target`) with a god built from the base, and never runs the change's code, so a change can neither add its own approver nor weaken the check. The Touch ID prompt does not show what is signed: `god review approve` prints the contract diff and the hash of the contents it signs, so check them before you touch. Without a terminal, such as from a coding agent, `god review diff` saves the diff to `.god/approve/<approval>.diff` for the harness to show you, and `god review approve -diff <approval>` signs only if the diff is still the one you saw; the pull request's `contract/` diff on GitHub is an independent view of the same change. Only touch the prompt right after you asked for an approval. Any SSH agent that confirms each use works (1Password, Secretive, a YubiKey with touch required); one that signs silently would let an agent approve. Set `god.approvalKey`, plus `god.approvalAgent` for a non-default agent socket or `god.approvalHost` to sign on another machine over SSH, and run `god review signer -test` to check where the prompt appears. An approval covers those contents changed from that base, so rebasing onto a base with different contracts needs a new approval. Notes pushed after the branch, such as a maintainer's approval, need `god review push`, which also reruns a failed `gate`. `god hooks install` makes `git fetch` bring in others' reviews, so a tree someone already reviewed is not reviewed again. CI repeats vet, the contract check and every test, including the slow and browser ones, on each pull request (`check.yml`). The `gate` workflow (`gate.yml`) checks every commit message and fails unless the head commit has a passing review and any needed approval; make both required checks on `main`. Review notes can be written by anyone with push access, so the review gate catches mistakes and skipped steps, not a determined bypass; contract approvals are signed. CI reads notes only from this repository, so a maintainer reviews, approves and pushes the notes for a pull request from a fork.
+
+## Configuration
+
+A repo can loosen or turn off checks in `.config/god.jsonc` (JSON with comments and trailing commas). Without the file, or for any key it leaves out, god uses these defaults:
+
+```jsonc
+{
+  "commits": {
+    "areas": true,
+    "skipAuthors": ["dependabot[bot]", "renovate[bot]"],
+    "style": "",
+    "width": 72
+  },
+  "contracts": {
+    "enabled": true
+  },
+  "test": {
+    "budget": "1s",
+    "packageBudget": "10s"
+  }
+}
+```
+
+- `commits.areas`: titles start with the changed areas, then a lowercase summary without a period.
+- `commits.skipAuthors`: the gate skips the message check for commits by these author names. Anyone can set a commit's author name, so this only relaxes the message check, never the review gate.
+- `commits.style`: a [RELAX NG compact](https://relaxng.org/compact-tutorial-20030326.html)-style schema for the message as markdown, with the title as an `h1`. `start = h1, list+, paragraph?` asks for a bullet list after the title and allows one closing paragraph, such as trailers. Names are `h1` to `h6`, `heading`, `paragraph`, `list`, `codeblock`, `blockquote`, `table`, `thematicbreak`, `definitionlist` and `footnotelist`; combine them with `,`, `|`, `?`, `*`, `+` and parentheses. Git drops message lines that start with `#`, so only the title is a heading. Empty means any body.
+- `commits.width`: the longest title and body line; `0` turns the limit off.
+- `contracts.enabled`: `false` makes `god contract generate` and `check` do nothing.
+- `test.budget` and `test.packageBudget`: the `god test -short` limits per top-level test and per package; `"0"` turns one off.
+
+The `gate` reads the commit settings from the base branch, so a pull request cannot loosen its own commit message check. The hooks and `check.yml` use the change's own file, so with approvals on, the file is a trust file and changing it needs an approval.
 
 ## Humans
 
@@ -40,7 +71,7 @@ god review signer -add               # adds your key to .github/allowed_signers
 god review signer -test              # check where the prompt appears
 ```
 
-From then on, changes to `contract/` and the trust files (`.github/allowed_signers`, `.github/workflows`) need your signature, which an agent cannot make. Changes that only add tests to the modules' `contract/tests.txt`, keeping every existing test name, approve themselves; removing or renaming tests, any change to `contract/api.yaml` or `contract/db.sql` and any change to the trust files need you. Removing `.github/allowed_signers` is itself a trust file change, so turning approvals off needs an approval too.
+From then on, changes to `contract/` and the trust files (`.config/god.jsonc`, `.github/allowed_signers`, `.github/workflows`) need your signature, which an agent cannot make. Changes that only add tests to the modules' `contract/tests.txt`, keeping every existing test name, approve themselves; removing or renaming tests, any change to `contract/api.yaml` or `contract/db.sql` and any change to the trust files need you. Removing `.github/allowed_signers` is itself a trust file change, so turning approvals off needs an approval too.
 
 The key must ask you on every use (in 1Password, don't remember SSH key approvals). In a terminal, `god review approve` shows the diff and asks. From a coding agent, the agent runs `god review diff`, shows you the diff, and on your yes runs `god review approve -diff <id>`; you touch the prompt. Both say so when no approval is needed.
 
@@ -101,4 +132,4 @@ func TestItoa(t *testing.T) {
 
 A group with only one case can skip the table and run the case in its own body; the tests contract lists it as a group with no cases.
 
-Slow tests or groups opt out of `go test -short` with `if testing.Short() { t.Skip(reason) }` as their first statement, and are marked `[slow]` in the tests contract. `god test -short` fails any test over 100ms or package over 2s.
+Slow tests or groups opt out of `go test -short` with `if testing.Short() { t.Skip(reason) }` as their first statement, and are marked `[slow]` in the tests contract. `god test -short` fails any test over 1s or package over 10s, unless [configured](#configuration) otherwise.

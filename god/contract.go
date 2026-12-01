@@ -21,6 +21,14 @@ func contractCmd(args []string) error {
 	if len(args) != 1 || (args[0] != "generate" && args[0] != "check") {
 		return errors.New("usage: god contract generate|check")
 	}
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
+	if !cfg.Contracts.Enabled {
+		fmt.Fprintf(os.Stderr, "god: contracts are off in %s\n", configFile)
+		return nil
+	}
 	root, err := os.Getwd()
 	if err != nil {
 		return err

@@ -26,7 +26,6 @@ github.com/DEADBA5E/C0DE/god
   TestAmend
     commit message [slow]
       amend keeps the amended commit's areas
-      amend keeps the contract trailer rule
       first commit
       new commit cannot claim earlier areas
       reword with nothing staged
@@ -72,36 +71,53 @@ github.com/DEADBA5E/C0DE/god
       top-level directory
     check
       all
+      areas off
       body and trailer
+      contract change needs no trailer
       contract command is not a contract
-      contract trailer
       empty
-      empty contract trailer
       fixup
       git comments ignored
       long body line
       long title
       long url allowed
-      missing contract trailer
-      missing nested module contract trailer
+      nested module contract
       no area
       no blank line
       period
       revert
+      style
+      style mismatch
+      style missing body
       title only
       two areas
       unchanged area
       uppercase
+      width off
     parent arguments
       no such process
       this process
   TestCommits
     range [slow]
       area from the commit's own files
-      contract needs a trailer
+      base config
+      change cannot loosen its own check
+      contract needs no trailer
       good
       one bad
       path with spaces
+      skipped author
+  TestConfig
+    missing file
+    parse
+      bad duration
+      bad style
+      contracts off
+      defaults
+      jsonc
+      numeric duration
+      partial keeps other defaults
+      unknown field
   TestContractCmd
     arguments
       extra
@@ -323,10 +339,12 @@ github.com/DEADBA5E/C0DE/god
       flag value
       single dash
     report
+      budget off
       build output
       crashed test output
       failure output
       fast
+      raised budget
       skipped
       slow package
       slow subtest counts toward its test
@@ -359,6 +377,43 @@ github.com/DEADBA5E/C0DE/god
       repo flag with value
       tags
       tracking branch
+github.com/DEADBA5E/C0DE/rnc
+  TestRNC
+    match
+      any heading
+      choice expectations
+      extra node
+      fenced code
+      h1 and list
+      indented code
+      loose list
+      missing list
+      mixed choice
+      nullable repeat
+      nullable repeat rejects
+      optional trailing paragraph
+      paragraph for list
+      repeat gives back a node
+      second trailing paragraph
+      star then same node
+      table
+      task list
+      wrong heading level
+      zero or more
+    parse
+      choice
+      empty
+      grouped choice
+      missing comma
+      one or more
+      optional
+      sequence
+      single node
+      start prefix
+      table
+      unclosed paren
+      unknown node
+      zero or more
 github.com/DEADBA5E/C0DE/schema_test
   TestAnalyzer
     fixtures [slow]

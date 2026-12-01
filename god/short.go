@@ -14,11 +14,6 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
-const (
-	packageBudget = 2 * time.Second
-	testBudget    = 100 * time.Millisecond
-)
-
 type testEvent struct {
 	Action  string
 	Elapsed float64
@@ -41,6 +36,10 @@ func hasFlag(args []string, name string) bool {
 }
 
 func shortTest(args []string) error {
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
 	args = goArgs("test", []string{"-json"}, args, defaultPackages())
 	fmt.Fprintln(os.Stderr, "+ go", strings.Join(args, " "))
 	cmd := exec.Command("go", args...)
@@ -52,7 +51,7 @@ func shortTest(args []string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	slow, reportErr := report(pipe, stdout, hasFlag(args, "v"))
+	slow, reportErr := report(pipe, stdout, hasFlag(args, "v"), cfg.Test)
 	io.Copy(io.Discard, pipe)
 	if err := cmd.Wait(); err != nil {
 		return err
@@ -61,12 +60,12 @@ func shortTest(args []string) error {
 		return reportErr
 	}
 	if len(slow) != 0 {
-		return errors.Newf("over the -short budget (%v per test, %v per package); guard slow tests or groups with if testing.Short() { t.Skip(reason) }:\n  %s", testBudget, packageBudget, strings.Join(slow, "\n  "))
+		return errors.Newf("over the -short budget (%v per test, %v per package); guard slow tests or groups with if testing.Short() { t.Skip(reason) }, or raise test in %s:\n  %s", time.Duration(cfg.Test.Budget), time.Duration(cfg.Test.PackageBudget), configFile, strings.Join(slow, "\n  "))
 	}
 	return nil
 }
 
-func report(r io.Reader, w io.Writer, verbose bool) ([]string, error) {
+func report(r io.Reader, w io.Writer, verbose bool, budget testConfig) ([]string, error) {
 	var slow []string
 	buffered := map[string][]string{}
 	scanner := bufio.NewScanner(r)
@@ -102,7 +101,7 @@ func report(r io.Reader, w io.Writer, verbose bool) ([]string, error) {
 			fallthrough
 		case "pass":
 			delete(buffered, key)
-			if over(e) {
+			if over(e, budget) {
 				slow = append(slow, fmt.Sprintf("%s %.2fs", strings.TrimSpace(key), e.Elapsed))
 			}
 		case "skip":
@@ -128,13 +127,13 @@ func flush(w io.Writer, buffered map[string][]string, prefix string) {
 	}
 }
 
-func over(e testEvent) bool {
-	elapsed := time.Duration(e.Elapsed * float64(time.Second))
+func over(e testEvent, budget testConfig) bool {
+	limit := budget.Budget
 	switch {
 	case e.Test == "":
-		return elapsed > packageBudget
-	case !strings.Contains(e.Test, "/"):
-		return elapsed > testBudget
+		limit = budget.PackageBudget
+	case strings.Contains(e.Test, "/"):
+		return false
 	}
-	return false
+	return limit > 0 && time.Duration(e.Elapsed*float64(time.Second)) > time.Duration(limit)
 }
