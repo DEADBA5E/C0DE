@@ -1,0 +1,24 @@
+{
+  "base": "b5ad1c010aa0a63bd80fd490475a1ac58b28c21c",
+  "commit": "596040ac78640bf150a552b5191cdfc96571c50a",
+  "cost_usd": 0.5296614,
+  "findings": [
+    {
+      "file": "596040a",
+      "line": 0,
+      "message": "This commit has no body. It only narrows how b9ef269 in the same series matches the exemption, so as a release note it describes a looser behavior that never shipped. Squash it into b9ef269 so the history shows one schema exemption feature.",
+      "severity": "advice"
+    },
+    {
+      "file": "fff7ee7",
+      "line": 0,
+      "message": "This commit has no body. It only adds a test that a bare `//` without a `// !` comment is still reported, which is a follow-up to 4c230e1 rather than a user-facing change. Squash it into 4c230e1 so the release notes don't suggest that the behavior changed twice.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "Adds a `// ! schema: \u003creason\u003e` exemption that skips the schema check for the files a `//go:embed` in the same comment group embeds. It also lets the comment check accept gofmt's bare `//` separator inside a group that has a `// !` comment. The logic is correct and tested; the only issues are with the commit history.",
+  "tree": "d91a4f6b58439698ca4d985e3399995dd5f47389",
+  "version": 1
+}
