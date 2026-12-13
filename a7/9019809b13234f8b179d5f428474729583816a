@@ -1,0 +1,24 @@
+{
+  "base": "b5ad1c010aa0a63bd80fd490475a1ac58b28c21c",
+  "commit": "4c230e13cd1389ee7972b6f7f8be3fe2943257e3",
+  "cost_usd": 0.5043278999999999,
+  "findings": [
+    {
+      "file": "schema/schema.go",
+      "line": 17,
+      "message": "`Exemption` is matched as a plain prefix, so any comment in the group that starts with `// ! schema`, such as `// ! schemas here are migrated by...`, silently turns off the check for that embed. Matching `// ! schema:` would require the `\u003creason\u003e` form that doc/code.md describes and avoid accidental exemptions.",
+      "severity": "advice"
+    },
+    {
+      "file": "comment/testdata/src/comments/comments.go",
+      "line": 23,
+      "message": "The fixture only shows that a bare `//` is accepted in a group with a `// !` comment. Nothing checks that a bare `//` in a group without one is still reported, so a regression that drops the `marked` condition would pass the tests.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds a `// ! schema` comment above `//go:embed` that turns off the schema check for the embedded files. It also lets the comment check accept gofmt's bare `//` separator inside a comment group that has a `// !` comment. Both changes are small and safe, with fixtures covering the new paths.",
+  "tree": "a79019809b13234f8b179d5f428474729583816a",
+  "version": 1
+}
