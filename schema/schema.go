@@ -1,10 +1,12 @@
 package schema
 
 import (
+	"go/ast"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/DEADBA5E/C0DE/generated"
@@ -12,8 +14,9 @@ import (
 )
 
 const (
-	Suffix = "_at"
-	Type   = "DATETIME"
+	Exemption = "// ! schema"
+	Suffix    = "_at"
+	Type      = "DATETIME"
 )
 
 var Analyzer = &analysis.Analyzer{
@@ -44,6 +47,9 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 		dir := filepath.Dir(pass.Fset.Position(file.Pos()).Filename)
 		for _, group := range file.Comments {
+			if exempt(group) {
+				continue
+			}
 			for _, c := range group.List {
 				patterns, ok := strings.CutPrefix(c.Text, "//go:embed ")
 				if !ok {
@@ -70,6 +76,10 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 	}
 	return nil, nil
+}
+
+func exempt(group *ast.CommentGroup) bool {
+	return slices.ContainsFunc(group.List, func(c *ast.Comment) bool { return strings.HasPrefix(c.Text, Exemption) })
 }
 
 func checkFile(pass *analysis.Pass, path string) error {

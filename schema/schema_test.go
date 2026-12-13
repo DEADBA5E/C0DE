@@ -28,6 +28,7 @@ func TestAnalyzer(t *testing.T) {
 			pkg  string
 			want []string
 		}{
+			{name: "exempt", pkg: "exempt"},
 			{name: "valid", pkg: "valid"},
 			{name: "violations", pkg: "schema", want: []string{
 				"001_audits.sql:2:3: unexpected diagnostic: schema: table constraints must follow the columns",

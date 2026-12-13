@@ -417,6 +417,7 @@ github.com/DEADBA5E/C0DE/rnc
 github.com/DEADBA5E/C0DE/schema_test
   TestAnalyzer
     fixtures [slow]
+      exempt
       valid
       violations
 github.com/DEADBA5E/C0DE/sorted_test
