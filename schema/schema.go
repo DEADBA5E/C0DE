@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	Exemption = "// ! schema"
+	Exemption = "// ! schema:"
 	Suffix    = "_at"
 	Type      = "DATETIME"
 )
