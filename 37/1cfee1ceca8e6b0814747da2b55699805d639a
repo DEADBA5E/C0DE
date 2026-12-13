@@ -1,0 +1,42 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "95a2a1aed44fb358b4b38212b79b1f51398548d4",
+  "cost_usd": 0.8918559000000001,
+  "findings": [
+    {
+      "file": ".github/workflows/check.yml",
+      "line": 46,
+      "message": "CI runs `god-base commits`, but the base binary is built from origin/main (dcc8b53), which has no `commits` command. So this PR, and any PR opened before this lands, fails CI with an unknown-command error. Run the step only when the base god supports `commits`, or land the workflow change after the binary change.",
+      "severity": "blocking"
+    },
+    {
+      "file": ".github/workflows/check.yml",
+      "line": 37,
+      "message": "The workflow runs on `pull_request`, so it uses the PR's own check.yml. A PR can edit these steps to skip the base-built god or swap in its own, which defeats the signed-approval gate. That contradicts the claim that a change cannot \"weaken the check\". Fix it with `pull_request_target`, a required workflow or ruleset, or by requiring a signed approval for .github/ changes. Otherwise, correct the claim in the commit message and doc/code.md.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 105,
+      "message": "Only keys starting with `ssh-` are treated as inline public keys. `ecdsa-sha2-*` keys and FIDO `sk-ssh-ed25519@openssh.com` / `sk-ecdsa-*` keys, which suit hardware-backed approval, are treated as file paths, and ssh-keygen fails with a confusing error. Detect an inline key by its key-type prefix, or check whether the value is an existing file.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 159,
+      "message": "The signature principal is `git config user.email`, and `ssh-keygen -Y verify -I` must match it against a principal in allowed_signers. If the approver's user.email differs from the email on their allowed_signers line (the committed line uses a different address), every approval fails verification with a generic 'not signed by an allowed signer' error. Either sign with the principal from the matching allowed_signers entry, or document that the two must match.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 152,
+      "message": "Without a TTY, the y/N prompt is skipped and the only human step is the Touch ID prompt, which does not show what is being signed. The human then relies on the agent's chat to say which contract contents they are approving. An agent could ask for approval of different contents than it describes. Consider printing the contract tree hash or diff summary through a channel the agent can't alter, or call out this limit in doc/code.md.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds a sorted-declarations analyzer, gofmt checks, `god push`, `god commits`, staged-snapshot pre-commit checks, and SSH-signed contract approvals that are verified against the base's allowed_signers. Most of it is sound, but CI fails on this PR because it calls a `commits` command the base binary doesn't have, and the claim that a PR can't weaken the approval check doesn't hold.",
+  "tree": "371cfee1ceca8e6b0814747da2b55699805d639a",
+  "version": 1
+}

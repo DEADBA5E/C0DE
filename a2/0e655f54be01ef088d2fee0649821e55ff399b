@@ -1,0 +1,11 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "8e355d33120cfa656de651353c693c23f176dfa6",
+  "cost_usd": 0.35026499999999994,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This range adds four things: agent-friendly contract approval (`god review diff`, `approve -diff`, `review signer`), `-u` on a branch's first `god push`, a shared `db.Connect` with a 5s busy_timeout and one connection, and tests that catch the title-limit tags drifting. The logic, edge cases and tests look sound, and I found nothing that needs changing.",
+  "tree": "a20e655f54be01ef088d2fee0649821e55ff399b",
+  "version": 1
+}

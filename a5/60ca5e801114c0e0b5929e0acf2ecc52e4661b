@@ -1,0 +1,42 @@
+{
+  "base": "22a9194617bea494afc5219c0aa17d6ed1dcc934",
+  "commit": "b602253cb3054d01bb08041ee5f4e1783fa06cdf",
+  "cost_usd": 1.1318542,
+  "findings": [
+    {
+      "file": "ui/ui.go",
+      "line": 53,
+      "message": "Nothing tests confirmDelete or edit, so the headline promise that the agent asks before deleting is unchecked. A regression that skips the ask, or deletes on \"Keep\", would pass CI. Add a ui test that stubs the ask and checks both answers.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/ui/auth.go",
+      "line": 36,
+      "message": "exec.Command runs `ant auth print-credentials` without a context while holding a.mu. If `ant` hangs (for example, waiting on a login prompt), every Claude request blocks forever and cancellation is ignored. Use exec.CommandContext with r.Context() or a short timeout.",
+      "severity": "advice"
+    },
+    {
+      "file": "ui/ui.go",
+      "line": 39,
+      "message": "New overwrites service.OnChange on the *tasks.Service it is given. This side effect is hidden from callers and silently replaces any hook they set. Passing the hook in when the service is built (or having ui build the service) keeps that wiring visible.",
+      "severity": "advice"
+    },
+    {
+      "file": "ui/page.gox",
+      "line": 143,
+      "message": "When the user submits a blank title, the error is only logged at Info level and the form is not re-rendered. The user sees nothing happen and gets no message. Show the error (or block blank submits) so the new \"blank title is rejected everywhere\" rule shows up in the page.",
+      "severity": "advice"
+    },
+    {
+      "file": "b602253",
+      "line": 0,
+      "message": "The commit holds three separate slices: the tasks service extraction with blank-title validation, gox support in god vet/fix plus CI, and the UI with its large neui/doors dependency tree. Splitting them would make each easier to review and revert, especially the go.mod growth.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit moves task rules into a shared tasks.Service, adds a Doors/gox todo page with a neui Claude agent, and teaches god to format and check gox templates. It looks correct and safe to run locally. My concerns are maintainability and test coverage, not bugs.",
+  "tree": "a560ca5e801114c0e0b5929e0acf2ecc52e4661b",
+  "version": 1
+}

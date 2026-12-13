@@ -1,0 +1,30 @@
+{
+  "base": "e9de3191f2420d483098ec6a4921f7173c9f9478",
+  "commit": "5865f18f4a46d5f4f4a7960a176a5a08c839a4b7",
+  "cost_usd": 0.9174045000000001,
+  "findings": [
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 117,
+      "message": "Every god run now rebuilds bin/god in place, and agent hooks often start several god processes at once (parallel edits, a pre-commit during `god dev`). One process can exec bin/god, or `go vet` can call it as the vettool, while another `go build` is still rewriting it. That causes intermittent exec-format, killed or vet failures. Build to a temp file and rename it into place, or use a per-process output path.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 306,
+      "message": "goArgs now treats any argument that isn't a flag as a package, where it used to check isPackage. A value flag missing from valueFlags, such as `-vet off` or an analyzer flag that takes a value, now has its value read as a package. The default package list is then silently dropped. Either keep a package check for arguments that aren't dotted paths, or make sure valueFlags covers every go test, go vet and analyzer flag that takes a value.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 0,
+      "message": "The Layout section was deleted and nothing replaces it. It was the only place that explained how to add a goose migration in db/migrations and queries in queries.sql, and that databases migrate on open. Contributors and agents lose that guidance. Move it to doc/code.md or keep it in the README, and mention the move in the commit message.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit moves god to the module path github.com/DEADBA5E/tools/code, folds the analyzers and contract generator into god, and supports repos with a single go.mod. In god's own workspace it rebuilds itself into bin/god on every run. Mostly sound, but concurrent runs can race on bin/god and one argument-parsing change is riskier than before.",
+  "tree": "fb6ef7f9ee51d8c4782aa4fcd0c50b20dd74fcc9",
+  "version": 1
+}

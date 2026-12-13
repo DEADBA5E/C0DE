@@ -1,0 +1,24 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "c381c9d3ab98056736c7d1061c5d1b396a04ed23",
+  "cost_usd": 0.13587010000000002,
+  "findings": [
+    {
+      "file": "c381c9d",
+      "line": 0,
+      "message": "The message says the chat database now matches \"the tasks database\", but before this commit db.Open set no busy timeout. The tasks database gains one here too, which changes how cmd/api and cmd/ui behave when they share tasks.db. The release note should say that both databases now wait up to five seconds instead of failing.",
+      "severity": "advice"
+    },
+    {
+      "file": "c381c9d",
+      "line": 0,
+      "message": "The title-limit tests (TestTitleLimit, TestToolInputs) have nothing to do with the \"database is locked\" fix. Bundling them makes the commit harder to read as one change; they would fit better in their own commit.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit adds db.Connect, which opens any SQLite file with one connection and a 5000 ms busy timeout, and uses it for both the chat history and tasks databases. It also adds tests that tie the maxLength tags to tasks.MaxTitle. The change looks safe; my only notes are about the commit message.",
+  "tree": "480ac16a8387d6fe72114287b5621fa9ec38e2dd",
+  "version": 1
+}

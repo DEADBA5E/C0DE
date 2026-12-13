@@ -1,0 +1,18 @@
+{
+  "base": "e9de3191f2420d483098ec6a4921f7173c9f9478",
+  "commit": "0238bd679cd27e3f28b005e5eaba65d7219d6754",
+  "cost_usd": 1.3655940000000002,
+  "findings": [
+    {
+      "file": "code/god/main.go",
+      "line": 131,
+      "message": "findTool returns the first module whose path prefixes the tool path, not the longest match. A repo with root module example.com/app and a nested module example.com/app/tools that holds cmd/god would resolve to module \".\". god dev would then not exclude the god module from air's watch list. Pick the module with the longest matching path instead.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "This range turns god into an installable library and one binary, with `god init`, module-aware commit areas, first-commit support and repair of non-executable hooks. The change looks sound and is covered by tests. One edge case in tool detection can pick the wrong module in some nested layouts.",
+  "tree": "b72b6372d8e7144f7b35b1f8d0184fbdd63bc59e",
+  "version": 1
+}

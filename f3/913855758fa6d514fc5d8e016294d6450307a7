@@ -1,0 +1,18 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "a9292937dd4791ad37a8c694c03958cfb268bc2b",
+  "cost_usd": 0.35955270000000006,
+  "findings": [
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 368,
+      "message": "signerCmd repeats the baseCandidates loop that baseTip in review.go already does. `baseTip(\"HEAD\", \"\")` would reuse it, and in a repo without origin/main it would fall back to the merge base instead of silently checking allowed_signers at HEAD, which is the change's own copy and not what the gate checks.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This range adds `god review diff`/`approve -diff`/`signer` so a coding agent can request contract approvals, sets the upstream on a branch's first `god push`, makes SQLite wait for locks via `db.Connect`, and adds tests that tie title limits to `tasks.MaxTitle`. The changes look correct and well tested; I found nothing blocking.",
+  "tree": "f3913855758fa6d514fc5d8e016294d6450307a7",
+  "version": 1
+}

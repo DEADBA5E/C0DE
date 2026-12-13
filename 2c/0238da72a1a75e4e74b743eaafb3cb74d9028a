@@ -1,0 +1,36 @@
+{
+  "base": "22a9194617bea494afc5219c0aa17d6ed1dcc934",
+  "commit": "a8bcbded28aa6901971f7cb608e4e1fdfefca7de",
+  "cost_usd": 1.2058021,
+  "findings": [
+    {
+      "file": "ui/page.gox",
+      "line": 197,
+      "message": "The page's Delete button is exposed to the agent through neui.Use, and its handler calls a.tasks.Delete directly. The agent can click it and skip confirmDelete entirely, so the promised \"asks you before it deletes anything\" does not hold. Either leave the delete control out of neui.Use or route its click through the same confirmation.",
+      "severity": "blocking"
+    },
+    {
+      "file": "tasks/tasks.go",
+      "line": 57,
+      "message": "The service rejects blank titles but does not enforce the 200-character limit. That limit lives only in Huma and tool schema tags, so the page form (addForm) can store titles of any length. This contradicts the claim that the API and the page \"follow the same rules\". Check len(title) \u003e 200 in Create and Update.",
+      "severity": "advice"
+    },
+    {
+      "file": "ui/ui.go",
+      "line": 53,
+      "message": "The new ui package has no tests. The confirmDelete paths (Keep cancels, missing task, Delete removes the task) and edit's mapping onto Update are untested, even though confirmation is the agent's main safety behavior.",
+      "severity": "advice"
+    },
+    {
+      "file": "api/tasks.go",
+      "line": 75,
+      "message": "The API now returns 422 for whitespace-only titles on POST and PATCH, which is new user-facing behavior, but api/tasks_test.go has no case for it. A regression in the ErrEmptyTitle mapping would not be caught.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit adds a shared tasks service used by both the API and a new Doors/neui todo page with a Claude agent, and teaches god to handle gox templates. It is mostly sound, but the agent can delete tasks through the page's Delete button without being asked first, which contradicts the confirm-before-delete promise.",
+  "tree": "2c0238da72a1a75e4e74b743eaafb3cb74d9028a",
+  "version": 1
+}

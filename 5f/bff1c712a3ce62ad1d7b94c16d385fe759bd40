@@ -1,0 +1,24 @@
+{
+  "base": "cf4cebb4ac630c1fb9a3cbd2ef8a27df209a21ff",
+  "commit": "5d63df4debfb2a13e7f70a6ed712cdbe37cf080c",
+  "cost_usd": 0.4833069,
+  "findings": [
+    {
+      "file": "code/god/main_test.go",
+      "line": 4,
+      "message": "The import block has \"os/exec\" alone in the first group and the third-party github.com/cockroachdb/errors mixed in with the standard library packages. This is not goimports grouping, and the next goimports run will reorder it into a noisy diff. Put os/exec with the other standard library imports and give errors its own group.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/spec/contract_test.go",
+      "line": 86,
+      "message": "The \"single case group\" case only checks that the contract changed. It does not check what the docs promise: the group is still listed, with no cases. A regression that drops the group, or the whole test, would still pass. Compare the generated contract with the expected text for this case.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change makes findTool choose the most specific nested module for a local god tool, adds missing Go flags that take values to valueFlags, lets a spec group with a single case skip the table, and runs the contract extraction tests in parallel. The behavior changes look correct and safe; the remaining findings are a misgrouped import block and a weak assertion in one new test.",
+  "tree": "5fbff1c712a3ce62ad1d7b94c16d385fe759bd40",
+  "version": 1
+}

@@ -1,0 +1,36 @@
+{
+  "base": "f5c7b9e23aebbfd974ec6edc99dba14f3ccdfd1e",
+  "commit": "d459c1626f5f62c0b672a0e2e54ecc8ade2d2f26",
+  "cost_usd": 0.5083333,
+  "findings": [
+    {
+      "file": "code/schema/schema.go",
+      "line": 53,
+      "message": "Embed patterns are passed to filepath.Glob as written, so a `//go:embed all:migrations` directive (the usual way to embed dot-prefixed or underscore-prefixed migration files) matches nothing. Those SQL files then go unchecked with no warning. Strip the `all:` prefix before globbing.",
+      "severity": "advice"
+    },
+    {
+      "file": "db/open.go",
+      "line": 24,
+      "message": "Open runs `CREATE TABLE IF NOT EXISTS` every time. Once someone edits schema.sql (an approved contract change), an existing tasks.db quietly keeps the old table, and queries fail at runtime, not at startup. Without migrations, at least check the live schema against Schema, or document that the database must be recreated.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/api/main.go",
+      "line": 28,
+      "message": "Only os.Interrupt triggers graceful shutdown. A SIGTERM from a process manager or container runtime kills the server with requests still in flight, which defeats the drain described in the commit message. Add syscall.SIGTERM to NotifyContext.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/schema/schema.go",
+      "line": 113,
+      "message": "The `_at` suffix check is case-insensitive, but the type comparison against DATETIME is case-sensitive. A valid SQLite declaration like `deleted_at datetime` is therefore rejected with a message implying sqlc won't map it, which may not be true. Either compare the type with strings.EqualFold, or give a message saying the type must be uppercase DATETIME.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit adds a SQLite-backed tasks API built with Huma and sqlc, two new vet analyzers (schema and apitypes), and contract generation for workspace modules. It is safe to merge. I found nothing blocking, only some silent gaps in the new checks and in schema handling.",
+  "tree": "ba20fa2bf47e3e5e862a1e4487c4b968fd62ea51",
+  "version": 1
+}

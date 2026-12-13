@@ -1,0 +1,30 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "088fd310c19c805786f09ea1b93038b7af816def",
+  "cost_usd": 0.39151199999999997,
+  "findings": [
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 242,
+      "message": "The approval id is only the first 6 bytes (48 bits) of SHA-256, so a coding agent can find two contract diffs with the same id in about 2^24 tries, show you one and get the other signed. Your Touch ID prompt shows nothing, so this id check is the only binding. Use the full hash, and include Contract and From in it so the id also pins exactly what gets signed.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 256,
+      "message": "The saved diff is plain `git diff`, so a `.gitattributes` in the change (which is not a protected path) can mark contract/ files `-diff` or give them a textconv driver. You would then see only \"Binary files differ\" or converted text and approve content you never saw, and the id hashes that same hidden view. Pass `--text --no-textconv --no-ext-diff --full-index` here and in the colored diff in confirmApproval.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/approve_test.go",
+      "line": 34,
+      "message": "TestApprove and TestSigner sign with whatever god.approvalHost or god.approvalAgent is set in the developer's global git config, because gitRepo isolates only GIT_DIR-style variables. On a machine set up to approve, the tests would SSH out or show a real key prompt. Set the test's own config to override these keys, or point GIT_CONFIG_GLOBAL at an empty file, in gitRepo.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "Adds a terminal-less contract approval flow (god review diff, then god review approve -diff \u003cid\u003e), a signer diagnostic, automatic upstream on first god push, and shared SQLite busy-timeout settings. The rest is sound, but the -diff check that lets you approve without a terminal can be fooled into matching a diff other than the one you were shown, and the saved diff can hide contract content.",
+  "tree": "5ce1ab5d5dfed21a4f31a850fc6d8b59ef549032",
+  "version": 1
+}

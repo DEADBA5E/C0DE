@@ -1,0 +1,42 @@
+{
+  "base": "828c41e3cd78f24e329dc94b55025e3f8547421c",
+  "commit": "4f6457c62e20060252f16de70c024f66aa49504a",
+  "cost_usd": 0.5753472000000002,
+  "findings": [
+    {
+      "file": "code/cmd/god/review.go",
+      "line": 114,
+      "message": "contractTree used to be the contract/ tree id and is now a hash of an ls-tree listing, so the base god in CI looks for approvals under a different key. This PR, approved with its own god, fails the gate under the base's god, and every existing approval stops matching once it merges. Document the one-time re-approval, or approve this PR with the base's god.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/review.go",
+      "line": 119,
+      "message": "`hash-object --stdin` runs without -w, so the object that approval notes hang on never exists in the repository. `git notes prune` (or any tool that cleans notes on missing objects) will silently delete every approval. Use `hash-object -w` so the annotated object exists.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/gate_test.go",
+      "line": 125,
+      "message": "The \"signer change needs approval\" case uses the \"adds signer\" commit, which also changes contract/tests.txt. It would pass even if .github/allowed_signers were missing from protectedPaths. Add a commit that changes only the signers file.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 164,
+      "message": "commitValueFlags only matches full long names, while the --amend check accepts abbreviations. An abbreviated value flag such as `git commit --mess --amend` therefore reads its value as the amend flag and wrongly marks the commit as an amend.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/push.go",
+      "line": 123,
+      "message": "`gh run rerun` runs with no stdout or stderr attached. When it fails (permissions, run too old), the user sees only `exit status 1` with no cause. Attach os.Stderr or use CombinedOutput and wrap the output.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change extends signed approvals to .github/allowed_signers and .github/workflows, and adds `god review push`, fetched-review lookup, real-argv amend detection and `sorted` exemptions. It is mostly sound, but the new approval key breaks existing approvals and this PR's own gate run, and the key is never written as a git object.",
+  "tree": "0e65c049c6f4959b20a9ec2acd73b104647978eb",
+  "version": 1
+}

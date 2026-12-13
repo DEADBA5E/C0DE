@@ -1,0 +1,24 @@
+{
+  "base": "e9de3191f2420d483098ec6a4921f7173c9f9478",
+  "commit": "b7b7345a913490cb200e8212c1f0cd749edc52ea",
+  "cost_usd": 1.4200632,
+  "findings": [
+    {
+      "file": "code/god/hooks.go",
+      "line": 38,
+      "message": "`god hooks install` writes the shims with os.WriteFile, which only sets the mode when it creates a file. An existing shim that lost its executable bit stays broken, even though the README tells users to run this command at setup. Use `write(path, data, 0o755)`, as initCmd does, so both commands repair the hook and `god vet` doesn't keep failing after `god hooks install`.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/god/init_test.go",
+      "line": 104,
+      "message": "The \"hook not executable\" case only checks that initCheck reports the hook. The new repair path in initCmd is untested: identical content with a bad mode, which should trigger a rewrite. Add a case that chmods a hook to 0644, runs initCmd, and then expects initCheck to pass and the file to be executable.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "This range turns god into a library and installable tool. It adds `god init` and makes `god vet` check for scaffold drift, now including git hook shims that lost their executable bit. The change looks safe; the two findings are about the repair path for non-executable hooks.",
+  "tree": "60919280c17e789b704802897ab7c68ff4deca16",
+  "version": 1
+}

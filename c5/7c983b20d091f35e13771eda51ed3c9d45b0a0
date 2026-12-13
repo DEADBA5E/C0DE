@@ -1,0 +1,36 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "1a56b4c0f31ad64bd78e83d4c972f2a71afe54d7",
+  "cost_usd": 0.8271436,
+  "findings": [
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 29,
+      "message": "The signed payload covers only the contract tree hash, not the base whose diff the human reviewed. Any past approval stays valid for any later change whose contract/ tree matches it again. An agent can delete tests added since an old approval, restoring that old tree exactly, and reuse the stored signature, which gets around 'agents cannot approve'. Include the base's contract tree in the payload and check it in trustedApproval.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 57,
+      "message": "Allowed signers are read from `base`, which verifyCommit has already turned into the merge base. A key removed from .github/allowed_signers on main still approves any pull request branched before the removal, so revoking a key does not take effect for those branches. Read signers from the resolved base branch tip, not the merge base.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 178,
+      "message": "markAmend looks for the literal token `--amend` in the parent's arguments. Git also accepts unambiguous abbreviations such as `--amen`, so those amends are treated as new commits and wrongly fail the area check. Matching any `--am…` prefix of `--amend` would cover them.",
+      "severity": "advice"
+    },
+    {
+      "file": ".github/workflows/gate.yml",
+      "line": 4,
+      "message": "`pull_request_target` runs only on PR events, and pushing notes (a review or an approval made after the branch push, such as a maintainer approving a fork's PR) triggers nothing. The gate stays red until someone re-runs it by hand. Document that, or also trigger on `workflow_dispatch` or a push to refs/notes.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit signs contract approvals with SSH keys, adds a base-branch `gate` workflow and `god push`, and moves the remaining amend, staged-check and flag-parsing fixes into the tool. The gate design is mostly sound, but a signed approval is not tied to the base it was approved against, and signers are read from the merge base. Either one lets an approval count where the human never approved it.",
+  "tree": "c57c983b20d091f35e13771eda51ed3c9d45b0a0",
+  "version": 1
+}

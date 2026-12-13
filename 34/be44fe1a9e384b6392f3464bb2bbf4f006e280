@@ -1,0 +1,30 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "f6f81e329b329fff5573b8ac6dbad23aef1a263f",
+  "cost_usd": 1.0923093,
+  "findings": [
+    {
+      "file": "doc/code.md",
+      "line": 13,
+      "message": "The doc says check.yml checks every commit message and fails unless the head commit has a passing review and approval. This change moved both of those checks to gate.yml, and check.yml now only runs vet, the contract check and short tests. Anyone reading the doc will look in the wrong workflow, and may not realise that `gate` has to be the required check in branch protection.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 178,
+      "message": "markAmend splits the `ps` output on whitespace, but ps joins argv with spaces, so a message argument containing `--amend` or `--am…` also counts as a flag. For example, `git commit -m \"spec: handle --amend\"` would be treated as an amend, so the new commit could claim the previous commit's areas. Consider reading the real argv (e.g. `/proc/\u003cppid\u003e/cmdline`, or treating `-m`/`-F` values as opaque), or accept this and note the limitation.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 135,
+      "message": "sign accepts god.approvalKey as \"a key file\", but if that file is a private key, signer reads it, parses no public key and silently falls back to user.email. If that email is not the key's principal in allowed_signers, the approval gets signed but then fails verification with a vague \"not signed by an allowed signer\" error. Consider trying `\u003cpath\u003e.pub`, or rejecting private-key paths with a clear message.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This change adds SSH-signed contract approvals, which are checked against the base branch's allowed_signers by a new pull_request_target gate built from the base. It also adds `god push`, `god commits`, staged-snapshot pre-commit checks and the `sorted` analyzer. The trust model holds up and I found no blocking bugs, only an out-of-date doc and two edge cases in amend detection and signer lookup.",
+  "tree": "34be44fe1a9e384b6392f3464bb2bbf4f006e280",
+  "version": 1
+}

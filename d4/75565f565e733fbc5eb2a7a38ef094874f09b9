@@ -1,0 +1,30 @@
+{
+  "base": "e9de3191f2420d483098ec6a4921f7173c9f9478",
+  "commit": "dad3e5fa6d0a36723d1c481cf848f67a4c2c36fd",
+  "cost_usd": 0.8492823,
+  "findings": [
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 95,
+      "message": "isSourceBuild stops the self-rebuild only if os.Executable() matches filepath.Abs(\"bin/god\") exactly, and runSource re-runs bin/god with no other guard. On Linux, os.Executable reads /proc/self/exe, which resolves symlinks, but Abs uses $PWD; os.Executable can also fail and return false. In either case every bin/god rebuilds and starts itself again in an endless loop, for example when god is run from a repo root reached through a symlink. Set an environment variable such as GOD_SOURCE=1 on the child and check that instead of comparing paths.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/workspace/workspace.go",
+      "line": 43,
+      "message": "Modules rejects a workspace that uses a module outside the root, and every god command now calls it. Before this change, only the contract step had that limit. In a repo whose go.work uses ../shared, god test, vet and fix now fail outright, which goes against the commit's claim that god works in Go workspaces. Either keep this check in contract generation only, or document the limit.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 24,
+      "message": "The setup comment still says to rerun `go install tool` after pulling changes to code/. In this repo, god now rebuilds itself from code/ on every run, so that step is only needed when the self-build code itself changes. The note will lead readers to reinstall when they don't need to.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit moves god to a real module path, folds the analyzer and contract helpers into the god binary, and lets god rebuild itself from source when it runs in a workspace that contains its own code. It is mostly sound, but the self-rebuild check can fail on symlinked paths, and god then re-runs itself forever.",
+  "tree": "d475565f565e733fbc5eb2a7a38ef094874f09b9",
+  "version": 1
+}

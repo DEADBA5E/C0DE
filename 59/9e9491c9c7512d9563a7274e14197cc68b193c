@@ -1,0 +1,30 @@
+{
+  "base": "fe74b24e947ca3eabddd1746c86220cb0448526e",
+  "commit": "60246957c9e2acb5f82076203464a1073acd5b73",
+  "cost_usd": 0.7721120999999999,
+  "findings": [
+    {
+      "file": "code/god/review.go",
+      "line": 71,
+      "message": "The new error says anything but additions to contract/tests.txt or contract/db.sql needs approval. needsApproval only exempts tests.txt, and the 'added schema needs approval' test and doc/code.md both say db.sql changes need a signature. Users will expect a schema-only addition to pass, then get confused when the gate blocks it. Remove the db.sql mention.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/god/init.go",
+      "line": 80,
+      "message": "`init -owner` uses ensureLines to append `/contract/ @x` and `/.github/ @x`. In CODEOWNERS the last matching line wins, so an existing `/contract/ @team` entry stops counting as owner, and a second run with a different owner replaces the first. Merge the new owner into an existing line for that path, or warn when one already exists.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/god/approve.go",
+      "line": 102,
+      "message": "needsApproval discards every error from `git show base:contract/tests.txt`, not just the missing-file case. If that read fails for any other reason, every test counts as new and the change skips approval. Treat only the missing-file case as empty, and require approval on any other error.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "Contract approvals are now off until the base has .github/allowed_signers, and changes that only add tests approve themselves; it adds `signer -add` and `init -owner`. The gate is sound and fails closed in CI, which always passes a base; one gate error misstates the rule and CODEOWNERS lines can replace existing owners.",
+  "tree": "599e9491c9c7512d9563a7274e14197cc68b193c",
+  "version": 1
+}

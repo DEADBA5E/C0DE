@@ -1,0 +1,36 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "12bead49288147896a0e3b29f1551b682243dca3",
+  "cost_usd": 0.9514489,
+  "findings": [
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 170,
+      "message": "`approveCmd` no longer accepts `-base` (the old version parsed it), so `god review approve -base x` fails with unknown revision \"-base\". The approval's From is always the default base, while the gate computes From from the merge base with the PR's own target branch. Contract changes in PRs that don't target main can never be approved.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 188,
+      "message": "Without a tty, `confirm` now skips the question and signs anyway. The Touch ID prompt shows nothing about what is signed, and the diff goes to the agent's stdout. An agent (or a prompt injection) can approve any contract, and the human only sees a bare prompt. With a key that has no per-use confirmation, approval needs no human at all. The commit message's 'without an agent being able to approve for you' is stronger than the code enforces; consider requiring a tty unless the user explicitly opts in.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 150,
+      "message": "`principalFor` matches the key only when it is the last field on the line. allowed_signers lines copied from a .pub file usually end with a comment (user@host), so the lookup misses. `signer` then falls back to user.email, and if that differs from the principal, `ssh-keygen -Y verify` fails in CI with a confusing 'not signed by an allowed signer'. Match the field after the key type instead.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 248,
+      "message": "`commitsCmd` is now a required CI gate step (gate.yml), but no test covers it. That leaves its rev-list range, the emptyTree base, the merge-commit skip and the per-commit file lists untested. A regression there would silently pass or block every PR.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds SSH-signed contract approvals checked against the base's allowed_signers by a pull_request_target gate built from the base, plus `god push`, `god commits`, staged pre-commit checks and the `sorted` analyzer. The gate itself looks sound, but approving is now less flexible, and the claim that an agent cannot approve rests on settings the code does not enforce.",
+  "tree": "6cadbd8b041943bb6bfaa7240c02841b2bf76bbb",
+  "version": 1
+}

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "commit": "077057aa4bd6c6e4bc67f49b7ace3b3f6a058b24",
+  "tree": "62ce38ebd0358160ed146c3eaf82b5e395530d9c",
+  "base": "3cc4fb600b67cfd32279da85a5be53f103380dfc",
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "cost_usd": 0.8245273999999999,
+  "summary": "This adds the god dev loop (vet/fix/test/contract commands, git and Claude hooks, agent review in git notes, human contract approval, and a CI gate), and this commit renames manifests to contracts everywhere. It looks safe to merge; I found no blocking problems, only small edge cases and one commit title that breaks the convention.",
+  "findings": [
+    {
+      "severity": "advice",
+      "file": "e43f2a6",
+      "line": 0,
+      "message": "The title 'Update header in README.md to 'DEAD TOOLS'' does not follow the required `area: summary` format. It was probably made in the GitHub web UI, which skips the local commit-msg hook, and CI does not check titles either. Without a CI check, commits made outside the local hooks can break the convention unnoticed."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/main.go",
+      "line": 152,
+      "message": "isPackage treats any argument starting with ./ or ../ as a package, including the value of a space-separated flag such as `god test -coverprofile ./c.out` or `god build -o ./x`. When that happens the ./code/... default is dropped, so go runs against the wrong (or no) packages and fails confusingly."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 161,
+      "message": "Amends are detected only when the staged set is empty or the title is unchanged. Amending with new staged files and a reworded title is checked against only the newly staged files. That can wrongly reject areas the amended commit already changed, or skip the Contract trailer it still needs."
+    },
+    {
+      "severity": "advice",
+      "file": "doc/code.md",
+      "line": 39,
+      "message": "'Lexigraphical sorting' is listed as one of the custom vetters, but no such analyzer exists (deadcode runs only comment, errs and spec), and the word is misspelled. Readers will expect a check that god vet does not run."
+    }
+  ],
+  "reviewed": true
+}
