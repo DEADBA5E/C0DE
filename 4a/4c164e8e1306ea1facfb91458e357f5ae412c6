@@ -1,0 +1,18 @@
+{
+  "base": "b5ad1c010aa0a63bd80fd490475a1ac58b28c21c",
+  "commit": "fff7ee7f2b590d00bf276fd5825bcc9a1712a43e",
+  "cost_usd": 0.5077177,
+  "findings": [
+    {
+      "file": "schema/schema.go",
+      "line": 17,
+      "message": "`Exemption` is `// ! schema` with no colon, and the check uses `HasPrefix`. So any explaining comment that starts with \"schema\" (`// ! schemas here are ...`, `// ! schemaless ...`) above a `//go:embed` also turns the check off, with no warning. Matching `// ! schema:`, the form the docs show, would make the opt-out deliberate.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "These commits add a `// ! schema: \u003creason\u003e` comment that tells the schema check to skip the SQL files a `//go:embed` pulls in. They also let the comment check accept gofmt's bare `//` line when its comment group holds a `// !` comment. The changes are small, tested, and safe to merge.",
+  "tree": "4a4c164e8e1306ea1facfb91458e357f5ae412c6",
+  "version": 1
+}
