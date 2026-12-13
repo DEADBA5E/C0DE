@@ -8,6 +8,7 @@ github.com/DEADBA5E/C0DE/comment_test
     fixtures [slow]
       comments
       generated
+      separator
 github.com/DEADBA5E/C0DE/errs_test
   TestAnalyzer
     fixtures [slow]
