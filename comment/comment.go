@@ -1,7 +1,9 @@
 package comment
 
 import (
+	"go/ast"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,8 +27,9 @@ func run(pass *analysis.Pass) (any, error) {
 			continue
 		}
 		for _, group := range file.Comments {
+			marked := slices.ContainsFunc(group.List, func(c *ast.Comment) bool { return strings.HasPrefix(c.Text, Prefix) })
 			for _, c := range group.List {
-				if !allowed(c.Text) {
+				if !allowed(c.Text) && !(marked && c.Text == "//") {
 					pass.Reportf(c.Slash, "comments must start with %q", Prefix)
 				}
 			}

@@ -19,3 +19,8 @@ func directive() {}
 func exported() {}
 
 var missingSpace = 5 //! missing space // want `comments must start with "// !"`
+
+// ! A marked comment before a directive keeps gofmt's separator.
+//
+//go:noinline
+func separated() {}
