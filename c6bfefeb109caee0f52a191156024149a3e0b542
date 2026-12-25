@@ -1,0 +1,18 @@
+{
+  "base": "b5ad1c010aa0a63bd80fd490475a1ac58b28c21c",
+  "commit": "c58f56e122253bfb96d1b8f98fa11757c9d38250",
+  "cost_usd": 0.270857,
+  "findings": [
+    {
+      "file": "doc/checks.svg",
+      "line": 1,
+      "message": "The \"god push\" box says \"every test, then another agent reviews the code\", but pushCmd (god/push.go:20-36) runs the review and pushes its notes first, and the full tests run afterwards in the git pre-push hook. Readers will expect failing tests to stop the push before an agent review is spent; reword it, e.g. \"another agent reviews the code, then every test\".",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Reorganizes the README into Motivation, How it works, Development and License sections and adds an SVG diagram of the check pipeline. It changes only documentation and is safe; one step in the diagram has the wrong order.",
+  "tree": "c6bfefeb109caee0f52a191156024149a3e0b542",
+  "version": 1
+}
