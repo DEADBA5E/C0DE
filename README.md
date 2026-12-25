@@ -2,7 +2,9 @@
 
 Tools for building software with coding agents, plus a small tasks app to try them on.
 
-## Why
+![An agent edits code, god vets, tests and reviews it, CI repeats the checks, and a human reads the contracts](doc/checks.svg)
+
+## Motivation
 
 Agents write code fast. Without help, humans either read every line or stop checking. These tools give agents fast feedback that always gives the same answer for the same code, so most mistakes get fixed before a person looks. Humans then review a few short contracts instead of the whole diff.
 
@@ -17,19 +19,7 @@ Agents write code fast. Without help, humans either read every line or stop chec
 
 See [doc/code.md](doc/code.md) for details.
 
-## Setup
-
-Install Go (the version in `go.work` or newer) and, for the browser test, Chrome. Then from the repository root:
-
-```sh
-go install tool   # installs god, which then rebuilds itself from cmd/god here
-god hooks install # git hooks; Claude Code and Codex pick up theirs from the repo
-god dev           # todo page and API on localhost:8080 (docs at /docs), rebuilt on save
-```
-
-On first use, god downloads its pinned helpers (gox, sqlc) to `bin/`. The todo page's agent uses `ANTHROPIC_API_KEY` if it's set, otherwise your `ant auth login` session.
-
-## Use in another repo
+### Use it in another repo
 
 ```sh
 go get -tool github.com/DEADBA5E/C0DE/cmd/god@latest
@@ -55,7 +45,7 @@ func main() { god.Main(lint.Analyzer) }
 
 Then run `go get -tool ./cmd/god` and `god init`. god rebuilds itself from that source on every run, so changes to your analyzers apply right away, and CI builds the same god.
 
-## Commands
+### Commands
 
 ```sh
 god dev             # run the server with live rebuilds
@@ -68,3 +58,21 @@ god review          # agent review of HEAD; pushing requires one
 god push            # push reviews, then the branch; use instead of git push
 god                 # every command
 ```
+
+## Development
+
+Install Go (the version in `go.work` or newer) and, for the browser test, Chrome.
+
+```sh
+go install tool     # god, which rebuilds itself from cmd/god here
+god hooks install
+god dev             # the tasks app on localhost:8080 (API docs at /docs), rebuilt on save
+god vet
+god test
+```
+
+On first use, god downloads its pinned helpers (gox, sqlc) to `bin/`. The tasks app's agent uses `ANTHROPIC_API_KEY` if it's set, otherwise your `ant auth login` session.
+
+## License
+
+[MIT](LICENSE)
