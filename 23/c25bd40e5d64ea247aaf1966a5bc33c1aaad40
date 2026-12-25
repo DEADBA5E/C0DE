@@ -1,0 +1,18 @@
+{
+  "base": "f63720b47f835c83f410630eba18bc0e41ca1925",
+  "commit": "7e6eea879d46b3ab50d1ee2fc1bbe1d64ab3a8bd",
+  "cost_usd": 1.7265516999999997,
+  "findings": [
+    {
+      "file": "god/dev.go",
+      "line": 44,
+      "message": "When god is local in the root module and the server is in a nested module, air now watches only the server's module. That is right for this repo, but in a repo whose root module holds its own god and shared library packages that the nested server imports, edits to those root packages will no longer restart the server. Consider including the server's dependencies, or limiting this to when the root module is only god's source.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit moves god and its analyzers to the root module github.com/DEADBA5E/C0DE and the tasks app into its own app/ module. It also teaches `god dev` to find cmd/server in any workspace module. Most of it is mechanical renames that look consistent and safe, with one edge case in the new dev watch scoping.",
+  "tree": "23c25bd40e5d64ea247aaf1966a5bc33c1aaad40",
+  "version": 1
+}

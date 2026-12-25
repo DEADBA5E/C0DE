@@ -1,0 +1,24 @@
+{
+  "base": "fa8b5dd8efb05310034e3db49980e17ec214f29e",
+  "commit": "8f54fb2636416e235de0e696e942eb9b999d0c56",
+  "cost_usd": 0.47175730000000016,
+  "findings": [
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 386,
+      "message": "`signer -test` checks that god.approvalKey parses as a public key only after `signPayload` has already asked the user to touch their key. If the key is a private key file with no `.pub` next to it, `publicKey` returns the bare path, so the user touches the prompt and then gets \"not a public key\". Move the `strings.Fields` check before signing.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve_test.go",
+      "line": 49,
+      "message": "TestApprove never covers the terminal user answering no (confirm returns ok=false, asked=true). The rewritten switch in confirmApproval handles that case, and it must return \"not approved\" without writing a note. A wrong case order there would sign a declined approval and no test would catch it.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds `god review diff` and `approve -diff \u003cid\u003e` so an agent can get contract changes approved without a terminal, plus `review signer`, `-u` on a first `god push`, a SQLite busy timeout and title-limit tests. It looks safe: approve without a terminal now fails instead of signing silently, and the id is tied to the exact contract trees and diff.",
+  "tree": "cffd16fcd083f9ed22c03897fd4a10626aad0c3e",
+  "version": 1
+}

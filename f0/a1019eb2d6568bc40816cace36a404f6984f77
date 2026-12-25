@@ -1,0 +1,42 @@
+{
+  "base": "4ef5d4a0fcc0638041c1265b702db99d0d5109ef",
+  "commit": "1448ad7010a8d1a642d2f33cb976f8a1fdbcd2ff",
+  "cost_usd": 0.3304625,
+  "findings": [
+    {
+      "file": "rnc/rnc.go",
+      "line": 155,
+      "message": "The repeat loop only ends when the inner pattern errors. A repeat around something that can match nothing, such as `(list?)*`, `(paragraph*)+` or `(list?, paragraph?)*`, keeps succeeding after consuming 0 nodes. A schema like that hangs every commit-msg hook and the gate. Stop the loop when n == 0, or reject nullable repeat bodies in Parse.",
+      "severity": "blocking"
+    },
+    {
+      "file": "rnc/rnc.go",
+      "line": 143,
+      "message": "Matching is greedy and never backtracks: repeats take as much as they can and choice keeps the first alternative that matches. So valid RELAX NG-style schemas never match. For example, `start = h1, (paragraph | list)*, paragraph` (a body ending in a trailer paragraph) always fails, and so does `paragraph*, paragraph`. Commits that follow the documented schema get rejected. Either add backtracking (return every possible match length) or document and test this limit.",
+      "severity": "blocking"
+    },
+    {
+      "file": "god/commitmsg.go",
+      "line": 80,
+      "message": "`cleanMessage` drops every line that starts with `#`, so markdown headings in the body never reach `rnc.Match`. The docs list `h2`…`h6` and `heading` for `commits.style`, but only the synthetic `h1` title can ever match them. Any style that asks for body headings can't be satisfied. Document this limit or stop offering heading names for the body.",
+      "severity": "advice"
+    },
+    {
+      "file": "god/commitmsg.go",
+      "line": 332,
+      "message": "`skipAuthors` matches the author name (`%an`), and anyone can set that with `--author`. Naming a commit's author `dependabot[bot]` skips the gate's message check. The impact is limited because the review gate still applies, but matching the author email too (for example `49699333+dependabot[bot]@users.noreply.github.com`) would be harder to spoof by accident or on purpose.",
+      "severity": "advice"
+    },
+    {
+      "file": "rnc/rnc_test.go",
+      "line": 0,
+      "message": "There are no match tests for a repeat around a pattern that can match nothing, or for a repeat or choice that has to give back nodes to a later pattern. Those are the two cases where the matcher goes wrong (see the `rnc.go` findings), so tests for them would have caught both.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit adds `.config/god.jsonc`, which lets a repo loosen or turn off the commit message, contract and `-short` test budget checks. The gate reads the file from the base branch, and changing it needs an approval. The config plumbing looks sound, but the new `rnc` matcher can hang and rejects some valid schemas.",
+  "tree": "f0a1019eb2d6568bc40816cace36a404f6984f77",
+  "version": 1
+}

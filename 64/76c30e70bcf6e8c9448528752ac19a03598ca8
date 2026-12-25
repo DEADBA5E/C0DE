@@ -1,0 +1,18 @@
+{
+  "base": "cf4cebb4ac630c1fb9a3cbd2ef8a27df209a21ff",
+  "commit": "45d50c088cedea64c6f7fb0fc376fd5519e473b3",
+  "cost_usd": 0.3213147,
+  "findings": [
+    {
+      "file": "code/spec/spec.go",
+      "line": 219,
+      "message": "Removing the depth-1 'groups must contain table-driven case subtests' check also lets through groups whose cases run where subtests() can't see them, such as a helper `runCases(t, tests)` or a nested func literal that calls t.Run. Those groups now show up in the contract as a group with no cases, so their real cases skip contract approval with no warning. Consider still reporting groups whose body passes t to another function or closure.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change makes findTool pick the most specific nested module that holds god, adds missing value-taking go flags so the default packages are kept, adds a self-build test, and lets a spec group run one case in its own body. The god changes are correct and tested; the spec change has one gap in how the contract is enforced.",
+  "tree": "6476c30e70bcf6e8c9448528752ac19a03598ca8",
+  "version": 1
+}

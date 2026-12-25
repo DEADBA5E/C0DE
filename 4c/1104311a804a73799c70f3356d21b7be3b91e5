@@ -1,0 +1,36 @@
+{
+  "base": "22a9194617bea494afc5219c0aa17d6ed1dcc934",
+  "commit": "e98ec03842a6a748337878245586198c15837453",
+  "cost_usd": 1.1746867,
+  "findings": [
+    {
+      "file": "code/cmd/god/gox.go",
+      "line": 29,
+      "message": "download uses http.Get, which uses the default client and has no timeout. If the GitHub connection stalls, the first `god vet` or `god fix` (locally or in CI) hangs forever instead of failing. Use an http.Client with a timeout, or a request tied to a context with a deadline.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/ui/auth.go",
+      "line": 35,
+      "message": "The ant access token is reused for a minute and is never refreshed after a 401. A token that expires inside that window makes every agent request fail until the cache runs out. Consider clearing the cached token when the response is 401 so the next call fetches a fresh one.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/gox_test.go",
+      "line": 104,
+      "message": "TestGoxTool only checks the download count and that a file exists. It never checks that the extracted binary was written with the archive's contents and is executable, so a regression in write or goxBinary wiring would still pass. Compare the file's contents and mode with what the archive held.",
+      "severity": "advice"
+    },
+    {
+      "file": "e98ec03",
+      "line": 0,
+      "message": "This commit undoes 9ce216b's CI gox install, and its message says CI 'goes back to its plain setup'. That narrates history between the two commits rather than what changes for users, and it leaves 9ce216b's note about check.yml installing gox untrue. Squash the two commits so contract/ does not change and then revert, and the release notes describe only the final behavior.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The change adds a shared tasks service, a Doors/gox todo page with a Claude agent, and god support that downloads a pinned, checksummed gox for vet and fix. It looks correct and safe to merge, with a few small robustness and commit-message issues.",
+  "tree": "4c1104311a804a73799c70f3356d21b7be3b91e5",
+  "version": 1
+}

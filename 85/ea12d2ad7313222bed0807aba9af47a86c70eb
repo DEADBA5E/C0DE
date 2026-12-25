@@ -1,0 +1,42 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "dae974e87cd16dd87dfefa8e9eeebebc99d684ff",
+  "cost_usd": 0.9323066999999999,
+  "findings": [
+    {
+      "file": ".github/workflows/check.yml",
+      "line": 32,
+      "message": "CI runs `go install tool` from the pull request head, then uses that binary for `god review verify`. A change can edit trustedApproval or verifyCommit in code/cmd/god and pass its own unsigned contract change, which defeats \"a change cannot add its own approver\". Build god from the base revision (for example a worktree of origin/$BASE_REF) for the commits and verify steps.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 58,
+      "message": "If the base has no .github/allowed_signers, the code falls back to the change's own signers file, and this fallback stays after bootstrap. A pull request aimed at any branch that predates this commit (or any emptyTree base) can approve itself. Allow the fallback only when explicitly asked for, or remove it once the file exists on main.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 148,
+      "message": "Without a /dev/tty, approveCmd now signs without asking, so the only human check is the key's own confirmation. README says god.approvalKey may be a key file, and a passphrase-less file or an agent without per-use confirmation lets an agent approve silently. Document that the key must require user presence, or refuse to sign when there was no prompt and the key is a plain file.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/approve.go",
+      "line": 132,
+      "message": "`god review approve` lost its `-base` flag. `god review approve -base x` now fails with unknown revision \"-base\", and an approval can no longer show the contract diff against a non-default base. Keep the flag, or say in the commit message that it was removed.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/push.go",
+      "line": 85,
+      "message": "pushNotes always pushes refs/notes/god-review, even for a delete-only `god push origin --delete x`. In a clone with no local reviews, that push fails and the fallback fetch fails too, so the deletion is aborted. Skip pushing notes when revs is empty or the local notes ref does not exist.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit adds SSH-signed contract approvals checked against the base revision's allowed_signers, a `god commits` CI step, `god push`, a `sorted` analyzer with fixes, and pre-commit checks on the staged snapshot. Most of it is sound, but CI builds the verifier from the pull request's own code, so the claim that agents cannot approve does not hold yet.",
+  "tree": "85ea12d2ad7313222bed0807aba9af47a86c70eb",
+  "version": 1
+}

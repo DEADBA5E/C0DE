@@ -1,0 +1,24 @@
+{
+  "base": "e9de3191f2420d483098ec6a4921f7173c9f9478",
+  "commit": "28aa0d5009f4f9cfbcdd150b837cfaca67b0d252",
+  "cost_usd": 0.8000992,
+  "findings": [
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 122,
+      "message": "runSource sets GOD_SOURCE=1 for the child, and everything the child starts inherits it. When `god push` or `god review` runs git, the hooks call `exec god hook ...`, which runs the installed god on PATH. With GOD_SOURCE already set, that god skips the rebuild, so the pre-push and pre-commit gates run stale analyzer and contract code. Fix: drop GOD_SOURCE from the environment of commands god runs, or compare os.Executable() with the built tool path instead.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 145,
+      "message": "isVetTool treats any run whose last argument ends in `.cfg` as a go vet unitchecker call, before command dispatch. A normal command whose last argument happens to end in `.cfg` would silently run the analyzers instead. Check for the vet protocol's real shape (a single `*.cfg` argument after flags only, with no known subcommand in args[0]) so a real command can't be misrouted.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This commit moves god to the github.com/DEADBA5E/tools/code module path and makes it one binary that runs the analyzers and contract generation itself, in plain modules or workspaces. Mostly sound, but git hooks started by the self-built god skip the rebuild and run the installed god, which may be stale.",
+  "tree": "29568e00851209b1568fdfffcae1a645c442a481",
+  "version": 1
+}

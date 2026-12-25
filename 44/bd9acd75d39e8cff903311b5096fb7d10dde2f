@@ -1,0 +1,24 @@
+{
+  "base": "b5ad1c010aa0a63bd80fd490475a1ac58b28c21c",
+  "commit": "61af66ed9b58efa452ba50cc2aaf522ff7acb693",
+  "cost_usd": 0.5294924,
+  "findings": [
+    {
+      "file": "61af66e",
+      "line": 0,
+      "message": "This commit message has no body, and its subject reads like a behavior change. The commit seems to only add the `separator` fixture and test proving that a bare `//` with no `// !` comment is still reported. Readers of the release notes will look for a change that isn't there. Either fold it into 4c230e1 or reword it as a test that locks in existing behavior.",
+      "severity": "advice"
+    },
+    {
+      "file": "b9ef269",
+      "line": 0,
+      "message": "On its own, this commit adds an exemption that gofmt-formatted code can't use: the bare `//` that gofmt inserts above `//go:embed` fails the comment check until 4c230e1. Squash the two commits (and 61af66e) so every commit works end to end on its own.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds a `// ! schema:` comment that skips the schema check for the files a `//go:embed` pulls in. It also lets the comment check accept gofmt's bare `//` separator line when the comment group has a `// !` comment. The logic is correct, tested and safe to merge; the only problems are in how the commits are split and described.",
+  "tree": "44bd9acd75d39e8cff903311b5096fb7d10dde2f",
+  "version": 1
+}

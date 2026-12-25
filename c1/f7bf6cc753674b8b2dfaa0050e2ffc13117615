@@ -1,0 +1,18 @@
+{
+  "base": "4ef5d4a0fcc0638041c1265b702db99d0d5109ef",
+  "commit": "4da2477268cc6add235c124643831ff41cf73b56",
+  "cost_usd": 0.3224861,
+  "findings": [
+    {
+      "file": "rnc/rnc.go",
+      "line": 0,
+      "message": "This commit bundles three separate changes: the config file with its knobs, dropping the `Contract:` trailer and the raised budgets, and a new 330-line schema parser and matcher for `commits.style`. The parser and matcher come with a goldmark dependency. Putting the `commits.style`/`rnc` feature in its own commit would make each change easier to review and revert. It would also let you check whether a simpler option, such as a required-body flag, covers the need first.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds `.config/god.jsonc`. Repos can use it to loosen or turn off the commit message, contract and `-short` budget checks. It also drops the `Contract:` trailer and adds a small markdown-structure matcher (`rnc`). The gate reads commit settings from the base branch, and with approvals on, the config file is a trust path. The change looks correct and safe.",
+  "tree": "c1f7bf6cc753674b8b2dfaa0050e2ffc13117615",
+  "version": 1
+}

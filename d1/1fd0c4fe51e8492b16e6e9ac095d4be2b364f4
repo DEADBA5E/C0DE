@@ -1,0 +1,54 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "3b3d54d99592a65f7d58c880557edf3fd3a9ac4a",
+  "cost_usd": 0.6907124,
+  "findings": [
+    {
+      "file": "code/sorted/sorted.go",
+      "line": 61,
+      "message": "unkeyedStructs only scans pass.Files, so it misses positional literals in other packages and in _test.go files. The non-test package variant therefore offers a fix that `god fix` applies. When the reordered fields share a type (e.g. `T{\"z\", \"a\"}` with two string fields), the fix silently swaps values instead of breaking the build.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 205,
+      "message": "The GOD_AMEND marker is only removed by commit-msg, and commit-msg doesn't run for `--amend --no-verify` or for an amend aborted with an empty message. The next ordinary commit is then treated as an amend and may claim the previous commit's areas and Contract rule, which the 'new commit cannot claim earlier areas' test forbids.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 205,
+      "message": "Git passes `commit HEAD` to prepare-commit-msg for `git commit -c HEAD` / `-C HEAD` too, not just `--amend`. A new commit that reuses HEAD's message is then checked as an amend and may claim HEAD's areas. Detecting `--amend` some other way, or clearing stale markers in prepare-commit-msg, would avoid both marker problems.",
+      "severity": "advice"
+    },
+    {
+      "file": ".github/workflows/check.yml",
+      "line": 26,
+      "message": "CI now reads reviews and contract approvals from the PR's head repository. For a fork, that means anyone who opens a PR can write a passing review and a 'human' approval. doc/code.md still says notes can only be written by people with push access, so either the doc or the approval source for contract/ changes should change.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 152,
+      "message": "`god fix` throws away deadfix's exit status and output. A load or type error, or a failed fix, makes `god fix` (and the Claude stop hook's fixAll) report success, and nothing tells the user that no fixes were applied.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 207,
+      "message": "The boolFlags list covers only go build/test flags. Bool analyzer flags such as `-printf`, or `-sorted.effects` for deadfix, are treated as taking a value, so the next package argument is swallowed and ./code/... is added. The command then vets or fixes the whole tree instead of the named package.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/push.go",
+      "line": 17,
+      "message": "pushCmd always reviews HEAD, even when the pushed refspec names another branch (e.g. `god push origin feature`). That can trigger a needless paid review or fail on an unrelated HEAD. pushRemote also takes the value of flags like `-o opt` as the remote name.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds the `sorted` analyzer and makes `god vet` check gofmt. It also adds `god push` and `god commits`, has pre-commit check the staged snapshot, and tracks amends with a marker file. Most of it is sound, but the struct-sorting fix can silently swap values, and the amend marker can go stale.",
+  "tree": "d11fd0c4fe51e8492b16e6e9ac095d4be2b364f4",
+  "version": 1
+}

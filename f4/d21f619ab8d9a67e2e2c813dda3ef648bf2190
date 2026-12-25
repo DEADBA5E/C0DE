@@ -1,0 +1,24 @@
+{
+  "base": "72aafe024f324367e46c29268a769e58d755373b",
+  "commit": "c8aa33bb74c6f6bae7ddd63adb6d25ff0848079c",
+  "cost_usd": 0.6995725,
+  "findings": [
+    {
+      "file": "god/commitmsg.go",
+      "line": 146,
+      "message": "inContract uses the global `modules`, which comes from the go.work in the current checkout, not from each commit being checked. So `god commits` in the gate (run on the base checkout) does not ask for a Contract: trailer on a commit that adds a new module's contract/. A commit that drops a module from go.work while editing its contract can also slip past the trailer check locally.",
+      "severity": "advice"
+    },
+    {
+      "file": "god/contract.go",
+      "line": 69,
+      "message": "writeContracts only looks at modules that are currently in the workspace. When a module leaves go.work, its contract/ directory stays behind, and neither generate nor check reports it as an orphan. Once that removal merges, the base no longer protects the directory, so it lingers as an unprotected, stale contract.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit gives each workspace module its own contract/ directory. Approvals, code owners and the Contract: trailer now protect every module listed in go.work on the base or the change. The approval and gate logic looks correct and well tested; two small gaps remain.",
+  "tree": "f4d21f619ab8d9a67e2e2c813dda3ef648bf2190",
+  "version": 1
+}

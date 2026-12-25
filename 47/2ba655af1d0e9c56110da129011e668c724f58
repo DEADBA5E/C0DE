@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "commit": "e86a5d5de01bec87a2dbd1ca8eb223bbe87301af",
+  "tree": "472ba655af1d0e9c56110da129011e668c724f58",
+  "base": "3cc4fb600b67cfd32279da85a5be53f103380dfc",
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "cost_usd": 0.620352,
+  "summary": "Adds a GitHub Actions check that runs vet, the contract check and short tests, and verifies the head commit's review and contract approval. Approvals are now keyed to the contract/ contents. Mostly sound, but local reviews of later pushes use a different base than CI expects, so CI will reject them.",
+  "findings": [
+    {
+      "severity": "blocking",
+      "file": "code/cmd/god/git.go",
+      "line": 37,
+      "message": "defaultBase tries @{upstream} first. Once a feature branch tracks origin/feature, the pre-push review only covers the commits since the last push. CI then verifies against merge-base(origin/main, HEAD), and covers() rejects that narrower review. So every second push to a PR branch fails CI unless the author reruns `god review -base origin/main`. Prefer origin/HEAD or origin/main before @{upstream}, or make pre-push and CI use the same base."
+    },
+    {
+      "severity": "advice",
+      "file": ".github/workflows/check.yml",
+      "line": 25,
+      "message": "Reviews are fetched only from origin's refs/notes/god-review, but pushNotes pushes them to whichever remote the author pushed to. Pull requests from forks will therefore always fail 'Verify review'. Document that limitation or fetch notes from the head repository."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/review.go",
+      "line": 118,
+      "message": "The commit's headline behavior has no tests. That covers approvals keyed by the contract/ tree through contractTree and readApproval, explicit -base resolving to the merge base in reviewBase, and the verifyCommit coverage check. A regression there would silently let unapproved contract changes through or block valid pushes."
+    }
+  ],
+  "reviewed": true
+}

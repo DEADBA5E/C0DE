@@ -1,0 +1,30 @@
+{
+  "base": "dcc8b53e0371d5274d672c9a9cdc4f5b1d23ff89",
+  "commit": "b4931cf8c1723bb7da32754aa79e9681b6c44cfb",
+  "cost_usd": 0.9169133,
+  "findings": [
+    {
+      "file": ".github/workflows/gate.yml",
+      "line": 30,
+      "message": "With persist-credentials: false, the fetches in this step run without the token, so on a private repository they fail. The notes fetch's failure is then hidden by `|| echo`, and the gate reports a misleading \"not reviewed\". Pass the token explicitly for the origin fetch, or only ignore the error when the notes ref is missing.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 174,
+      "message": "markAmend scans every word of the parent's `ps` args, so the commit message text counts too. A commit made with `git commit -m \"spec: handle --amend\"` is treated as an amend, which lets a new commit claim the previous commit's areas and Contract trailer rule. Stop scanning at -m/-F/-C/-c values or at `--`.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 281,
+      "message": "commitsCmd splits diff-tree output with strings.Fields, so a changed path containing a space becomes several bogus paths. The commit's areas are then computed wrongly. Split on newlines, as changedFiles does.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The change signs contract approvals with SSH keys and checks them against the base branch's allowed_signers. It adds a pull_request_target gate built from the base, plus the sorted analyzer, god push and staged-snapshot hooks. The trust model holds and is tested for forged, self-added and revoked signers; only small robustness issues remain.",
+  "tree": "ca64a0a060dbf16785df5b9d4d021bdecebf794c",
+  "version": 1
+}

@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "commit": "1075ea2e46b5c43a96968733e2ec529ace6cf75a",
+  "tree": "5eb18debca15dbc30e8fe80f9101e9b84cbbb6a4",
+  "base": "3cc4fb600b67cfd32279da85a5be53f103380dfc",
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "cost_usd": 0.9393263999999999,
+  "summary": "This commit adds the god dev loop: custom analyzers for comments, errors and test shape, a generated test manifest in contract/, git and Claude hooks, and agent reviews stored in git notes. It is safe to merge as a bootstrap. The problems found are edge cases where the checks can let something through or hide output, and none of them blocks merging.",
+  "findings": [
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/short.go",
+      "line": 110,
+      "message": "report only prints a test's buffered output when that test sends a pass or fail event; whatever is still buffered when the stream ends is dropped. If a test binary crashes, times out or calls os.Exit, `god test -short` shows the package FAIL line without the test output that explains it. Flush the leftover buffered output after the scan loop."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/main.go",
+      "line": 154,
+      "message": "isPackage looks at every argument, so a flag value such as `-coverprofile ./c.out` or `-o ./bin/x` counts as a package. The ./code/... default is then dropped and go runs the root directory, which has no Go files, so the command fails confusingly. Skip values that belong to flags, or only treat trailing arguments as packages."
+    },
+    {
+      "severity": "advice",
+      "file": "code/spec/manifest.go",
+      "line": 201,
+      "message": "A group run inside an if or switch passes the spec analyzer, which at spec.go:177 only rejects groups inside loops. `god contract generate` then rejects the same code as \"conditional groups are unsupported\". `god vet` and the Claude edit hook therefore pass code that fails later in pre-commit. Report conditional groups in the analyzer as well."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 126,
+      "message": "When amending with new staged changes, the Contract trailer check only looks at the newly staged files, not the amended commit's own changes. Amending a commit that changed contract/ can therefore remove its `Contract:` trailer without an error. Run the contract check on the union of `files` and `amended`."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/commitmsg.go",
+      "line": 151,
+      "message": "If nothing is staged (for example `git commit --allow-empty`), stagedFiles falls back to the diff against HEAD~1. A new empty commit then counts the previous commit's areas and contract changes as its own. That fallback only fits a reword amend, so check whether this is an amend before using it."
+    },
+    {
+      "severity": "advice",
+      "file": "code/cmd/god/hooks.go",
+      "line": 66,
+      "message": "pre-commit runs vet, the short tests and the contract check on the working tree, not on the staged snapshot. With a partial stage (`git add -p`), the commit can pass while its actual contents fail vet or have a stale contract/tests.txt. This is acceptable if intended, but doc/code.md should say so."
+    },
+    {
+      "severity": "advice",
+      "file": "doc/code.md",
+      "line": 40,
+      "message": "doc/code.md describes things this change does not provide: a \"Lexigraphical sorting\" vet, API and DB manifests, and `go fix` after every edit (the edit hook only runs vet). Readers and the reviewer agent use this file as the source of truth, so mark these as planned or remove them."
+    }
+  ],
+  "reviewed": true
+}

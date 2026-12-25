@@ -1,0 +1,42 @@
+{
+  "base": "fe74b24e947ca3eabddd1746c86220cb0448526e",
+  "commit": "8f412128c8f10bac646c615991a989f235611130",
+  "cost_usd": 0.6629411,
+  "findings": [
+    {
+      "file": "code/god/approve.go",
+      "line": 97,
+      "message": "contract/db.sql sorts columns alphabetically, and every column except the last ends in a comma. So a line like `description TEXT NOT NULL,` added between existing columns of an existing table is a pure addition (0 deleted lines) and approves itself. The commit message and doc/code.md say only new tables pass and other schema changes need a signed approval, so new columns, constraints or indexes on existing tables get through unapproved.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/god/approve.go",
+      "line": 97,
+      "message": "tests.txt nests tests by indentation. Adding just a new group or test header line above existing cases moves those cases under it, which renames tests without deleting a line, and that change approves itself. The docs promise that removing or renaming tests needs approval. Check the parsed test list (the old names must all still be present) rather than counting deleted lines.",
+      "severity": "blocking"
+    },
+    {
+      "file": "code/god/approve.go",
+      "line": 88,
+      "message": "Any `git cat-file -e` failure counts as \"the base has no allowed_signers\", so an unresolvable or unfetched tip switches approvals off and the gate passes with only a warning. Before this change, the same failure was a hard error. Turn approvals off only when the path is truly missing from a resolvable tip, and return other errors.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/god/init.go",
+      "line": 80,
+      "message": "`-owner` adds only `/contract/` to CODEOWNERS. Nothing protects .github/CODEOWNERS itself or .github/workflows, so a PR can drop the rule or weaken gate.yml without a code owner review (and with approvals off, nothing else stops it). Also own /.github/CODEOWNERS and /.github/workflows/ so the lighter check can't be removed without that review.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/god/approve.go",
+      "line": 91,
+      "message": "Unlike protectedDiff, the numstat call doesn't pass --no-textconv/--no-ext-diff. So the line counts that decide whether approval is needed can come from worktree textconv attributes rather than the actual contents. Pass the same flags as protectedDiff so the decision and the shown diff come from the same bytes.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Makes signed contract approvals opt-in through .github/allowed_signers on the base, lets changes that only add lines to tests.txt/db.sql through without approval, and adds `signer -add` and `init -owner`. The plumbing is sound, but the \"only added lines\" test lets some schema changes and test renames through without approval, against the documented rule.",
+  "tree": "30b3465e0b78c85f582b4b35a955c189797b27cf",
+  "version": 1
+}

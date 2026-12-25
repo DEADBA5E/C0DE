@@ -1,0 +1,30 @@
+{
+  "base": "e9de3191f2420d483098ec6a4921f7173c9f9478",
+  "commit": "6a7ea8a7f874088c6efcb8a8f58e404f28c45726",
+  "cost_usd": 0.8881705000000001,
+  "findings": [
+    {
+      "file": "code/cmd/god/main.go",
+      "line": 119,
+      "message": "`god vet`, `god fix` and `god contract` now run the installed binary (os.Executable) instead of building the analyzers and the contract generator from the checked-out source. When an agent edits code/sorted, code/spec and similar packages, the hooks keep running the old version until someone runs `go install tool`. Local hooks and CI (which reinstalls) can then give different results for the same code, which breaks the same-answer feedback the tools promise. Consider having the hooks or vet detect a stale binary, or rebuilding when code/ changes.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 0,
+      "message": "The README drops the 'Approving contract changes' setup: adding your key to .github/allowed_signers, the git config commands, and the warning to keep 1Password from remembering SSH approvals. doc/code.md only covers this in passing, so new maintainers lose the concrete steps and the safety warning. The commit message also doesn't say these sections were removed.",
+      "severity": "advice"
+    },
+    {
+      "file": "code/workspace/workspace.go",
+      "line": 13,
+      "message": "Root and Env decide how god behaves in a repo with a single go.mod (GOMOD fallback, os.DevNull, GOWORK=off), which is the main new feature of this commit, but no test covers them. Only Modules and Patterns are tested.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "The commit moves god to the module path github.com/DEADBA5E/tools/code and makes it one binary that runs the analyzers and generates contracts, with single-module support. It mostly looks safe, but in this repo vet, fix and contract now run the installed god binary instead of building the analyzer and contract code from the current source.",
+  "tree": "7c44b946f3804ad518cd98f489f3f589afc091e4",
+  "version": 1
+}

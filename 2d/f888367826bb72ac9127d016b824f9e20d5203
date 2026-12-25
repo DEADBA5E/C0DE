@@ -1,0 +1,24 @@
+{
+  "base": "22a9194617bea494afc5219c0aa17d6ed1dcc934",
+  "commit": "8838daca96bbc411d0b73791197628a621964527",
+  "cost_usd": 1.2385299,
+  "findings": [
+    {
+      "file": "ui/ui.go",
+      "line": 25,
+      "message": "EditTaskIn copies the Done and Title fields of tasks.UpdateTaskIn, including the literal maxLength:\"200\" tags. Embedding tasks.UpdateTaskIn would remove the copy, so the agent's edit_task tool and the API can't drift apart when the title rules change.",
+      "severity": "advice"
+    },
+    {
+      "file": "tasks/tasks.go",
+      "line": 30,
+      "message": "The maxLength:\"200\" tags on CreateTaskIn and UpdateTaskIn repeat MaxTitle as a hard-coded literal. If MaxTitle changes, the OpenAPI schema and Huma's validation will silently disagree with validTitle and the page's maxlength attribute. Tie them together, or add a test that compares them.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "These two commits move task rules into a shared tasks.Service, add a Doors/gox todo page with a Claude agent, and make god download a pinned gox binary and check it against a SHA-256 before running it. The change looks safe: the download is checksummed and written atomically, the confirm-delete flow is tested, and the contract additions match the new tests.",
+  "tree": "2df888367826bb72ac9127d016b824f9e20d5203",
+  "version": 1
+}
