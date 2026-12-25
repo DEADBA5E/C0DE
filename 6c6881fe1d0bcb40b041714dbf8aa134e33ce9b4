@@ -1,0 +1,11 @@
+{
+  "base": "b5ad1c010aa0a63bd80fd490475a1ac58b28c21c",
+  "commit": "365cbed264d57966658a840088f3e1b0cdd57849",
+  "cost_usd": 0.2389674,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Reorganizes the README into motivation, how it works, development and license sections, and adds an SVG of the check pipeline. It is docs only and safe: the picture's steps match the hooks and `god push` code, and the image and LICENSE links resolve.",
+  "tree": "6c6881fe1d0bcb40b041714dbf8aa134e33ce9b4",
+  "version": 1
+}
